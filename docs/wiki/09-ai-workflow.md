@@ -140,6 +140,19 @@ Export your SECTIONS as markdown (`python3 tools/export_md.py`) and paste it int
 
 ---
 
+## Reviewing by Talking It Through
+
+The fastest review loop we've found: click through the deck and **say your notes out loud** (a voice memo or dictation), naming each slide by number. Hand the recording or transcript to your AI assistant; it can split the notes by slide and work them in parallel. This is how the PMRE 2026 talk was finished on the morning of the talk (2026-11-19).
+
+It only works if everyone knows **which version of the deck a note was about.** Slide numbers move as slides get added, hidden or reordered (on PMRE, the slide called "#75" in one review was #72 by the time it was fixed). So:
+
+1. **The AI timestamps every refresh.** Each "it's updated" message says the local time, the commit and the URL to reload, for example: `Refreshed 09:52 · commit 4b25aec · reload localhost:8781`.
+2. **You say which refresh you're looking at.** Start each talk-through with something like "reviewing the 09:52 refresh".
+3. **Say the slide title along with the number** ("#14, *From drawings to places*"). The AI can then still find the slide after the numbering shifts.
+4. **Repeat.** Reload, talk through it again, and keep going until nothing new comes up.
+
+---
+
 ## Tips for AI Editing
 
 - **Give context in the handoff**: "I'm presenting this at a 20-minute conference talk to a technical audience" helps the AI make better content decisions.
