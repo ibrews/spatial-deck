@@ -11,6 +11,9 @@ Checks (deterministic, zero-LLM by default):
   - Empty lesson tagline
   - Missing image on a case whose bullets reference visual content
     (heuristic — flagged as info, not error)
+  - Talk structure (Four-Step Outline, docs/wiki/02-content-authoring.md):
+    no AGENDA or empty AGENDA.why, no TAKEAWAYS, more than 3 takeaways,
+    no takeaway action, a bio-style first chapter, chapters without lesson.short
 
 With --llm, Sam's llama3.1:8b adds a semantic pass:
   - narrative: flag slides that feel redundant or out-of-order
@@ -84,6 +87,67 @@ def extract_sections(html_path: Path) -> list[dict]:
     except subprocess.CalledProcessError as e:
         raise RuntimeError(f"node failed to extract SECTIONS:\n{e.stderr}")
     return json.loads(out.stdout)
+
+
+EXTRACT_CONST_JS = r"""
+const fs = require('fs');
+const html = fs.readFileSync(process.argv[1], 'utf8');
+const name = process.argv[2];
+// `const NAME = {` or `= [` at column 0; print null when the deck doesn't define it.
+const m = new RegExp('^const\\s+' + name + '\\s*=\\s*[\\[{]', 'm').exec(html);
+if (!m) { process.stdout.write('null'); process.exit(0); }
+const startIdx = m.index + m[0].length - 1;
+let i = startIdx, depth = 0, inS = null, inC = null;
+while (i < html.length) {
+  const ch = html[i], nx = html[i+1];
+  if (inC === '//') { if (ch === '\n') inC = null; i++; continue; }
+  if (inC === '/*') { if (ch === '*' && nx === '/') { inC = null; i += 2; continue; } i++; continue; }
+  if (inS) { if (ch === '\\') { i += 2; continue; } if (ch === inS) inS = null; i++; continue; }
+  if (ch === '/' && nx === '/') { inC = '//'; i += 2; continue; }
+  if (ch === '/' && nx === '*') { inC = '/*'; i += 2; continue; }
+  if (ch === '"' || ch === "'" || ch === '`') { inS = ch; i++; continue; }
+  if (ch === '[' || ch === '{') depth++;
+  else if (ch === ']' || ch === '}') { depth--; if (depth === 0) { i++; break; } }
+  i++;
+}
+process.stdout.write(JSON.stringify(eval('(' + html.slice(startIdx, i) + ')')));
+"""
+
+
+def extract_const(html_path: Path, name: str):
+    """Return a top-level `const NAME = {...}` / `[...]` literal as Python data, or None if absent."""
+    out = subprocess.run(["node", "-e", EXTRACT_CONST_JS, "--", str(html_path), name],
+                         capture_output=True, text=True, check=True, timeout=10)
+    return json.loads(out.stdout)
+
+
+BIO_RE = re.compile(r"\b(who (we|i) (are|am)|about (us|me)|meet the team|our team|my background)\b", re.I)
+
+
+def check_outline(sections: list[dict], agenda, takeaways) -> list[dict]:
+    """Four-Step Outline: open with what this covers and why to listen, close with the takeaways + one action."""
+    out: list[dict] = []
+    if not agenda:
+        out.append({"sev": "warn", "where": "AGENDA", "msg": "no AGENDA: the deck never says what it covers or why to listen (Four-Step Outline steps 1-2)"})
+    elif not (agenda.get("why") or "").strip():
+        out.append({"sev": "warn", "where": "AGENDA.why", "msg": "empty: say why this audience should spend the time, whether or not they end up agreeing"})
+    points = [p for p in ((takeaways or {}).get("points") or []) if str(p).strip()]
+    if not points:
+        out.append({"sev": "warn", "where": "TAKEAWAYS", "msg": "no takeaways: the close never restates what to remember (Four-Step Outline step 4)"})
+    else:
+        if len(points) > 3:
+            out.append({"sev": "info", "where": "TAKEAWAYS.points", "msg": f"{len(points)} takeaways; keep the 2-3 that matter most"})
+        if not (takeaways.get("action") or "").strip():
+            out.append({"sev": "info", "where": "TAKEAWAYS.action", "msg": "no action statement: what should they do next?"})
+    if sections:
+        first = sections[0]
+        blob = " ".join([(first.get("lesson") or {}).get("title") or ""] + [c.get("title") or "" for c in (first.get("cases") or [])[:1]])
+        if BIO_RE.search(blob):
+            out.append({"sev": "warn", "where": "chapter[0]", "msg": "opens with a bio; start with the agenda and why it matters, and mention credentials where they back up a point"})
+    for i, ch in enumerate(sections):
+        if not ((ch.get("lesson") or {}).get("short") or "").strip():
+            out.append({"sev": "info", "where": f"chapter[{i}] lesson.short", "msg": "missing: the agenda falls back to the first line of the lesson title"})
+    return out
 
 
 NUM_RE = re.compile(r"\b\d[\d,]*\.?\d*\b")
@@ -261,6 +325,7 @@ def main() -> int:
     findings: list[dict] = []
     for i, ch in enumerate(sections):
         findings.extend(check_chapter(ch, i))
+    findings.extend(check_outline(sections, extract_const(args.html, "AGENDA"), extract_const(args.html, "TAKEAWAYS")))
 
     totals = {"error": 0, "warn": 0, "info": 0}
     for f in findings:

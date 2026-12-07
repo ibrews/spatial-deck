@@ -77,6 +77,17 @@ const SECTIONS = [
 
 const BONUS = { year:'BONUS', title:'The Best XR Project\nIs the One You Don\u2019t Need.',
   tagline:'Sometimes a 3D PDF, a Matterport scan, or a well-placed monitor does the job. The most honest answer a studio can give you is \u201cyou don\u2019t need us for this.\u201d If they never say that \u2014 they\u2019re selling headsets, not solutions.' };
+/* ── Talk structure: the Four-Step Outline ──────────────────────────────────────────────
+   1 Tell them what you'll tell them (AGENDA: topics, time, how to join in)  2 Tell them why to listen (AGENDA.why)
+   3 Tell them (SECTIONS)  4 Tell them what you told them (TAKEAWAYS: the 2-3 points that matter + one action).
+   The agenda lists SECTIONS itself (lesson.short), so it can't drift from the chapters. Open with the agenda,
+   not a bio: put credentials in the chapter where they back up a point. Delete either object to drop its slide.
+   Lint: python3 tools/lint_deck.py (warns when either is missing). Why: docs/wiki/02-content-authoring.md. */
+const AGENDA = { title:'What We\u2019ll Cover', time:'20 minutes', questions:'Questions at the end',
+  why:'If you\u2019re weighing an XR project, these ideas save you the most expensive mistakes \u2014 whether or not you ever hire a studio.' };
+const TAKEAWAYS = { title:'What to Remember',
+  points:['Define the spatial problem first. The technology follows.','Match the platform to the friction budget.','Iteration speed is the only spec that matters.'],
+  action:'Before you sign an SOW, ask: \u201cWhat happens when we change the floor plan halfway through?\u201d' };
 </script>
 <script>
 /* ── SD SLIDE MODULE REGISTRY ──────────────────────────────────────────────
@@ -189,6 +200,13 @@ body.shot-mode #counter,body.shot-mode #brand,body.shot-mode #step-indicator,bod
 .lesson-title{font-size:calc(clamp(2.4rem,calc(5.8*var(--vw)),6.2rem)*var(--title-scale));font-weight:700;letter-spacing:-.025em;line-height:1.06;max-width:1300px;margin-bottom:32px;white-space:pre-line}
 .lesson-tagline{font-size:calc(clamp(1rem,calc(1.7*var(--vw)),1.6rem)*var(--tagline-scale));color:var(--dim);max-width:880px;line-height:1.7}
 .lesson-tagline .para-gap{display:block;height:var(--para-gap)}
+.agenda-list{list-style:none;display:grid;grid-template-columns:repeat(var(--ag-cols,3),minmax(0,1fr));gap:clamp(10px,calc(1.4*var(--vw)),24px);width:min(1300px,100%);margin:0 auto clamp(20px,calc(3.2*var(--vh)),40px);padding:0}
+.agenda-list li{display:flex;flex-direction:column;gap:8px;padding:clamp(12px,calc(1.3*var(--vw)),22px) 4px 0;border-top:2px solid var(--ag,var(--teal));text-align:left}
+.ag-n{font-size:clamp(.7rem,calc(1*var(--vw)),.95rem);font-weight:700;letter-spacing:.2em;color:var(--ag,var(--teal))}
+.ag-t{font-size:clamp(1rem,calc(1.5*var(--vw)),1.45rem);font-weight:600;letter-spacing:.06em;line-height:1.3}
+.takeaway-list .ag-t{letter-spacing:0;font-weight:500}
+.agenda-why,.takeaway-action{margin:0 auto}
+@media (max-width:700px){.agenda-list{grid-template-columns:1fr}}
 .lesson-rule{width:64px;height:4px;border-radius:2px;background:var(--teal);margin:32px auto 0;opacity:.7}
 .lesson-tags{margin-top:18px;font-size:clamp(.6rem,calc(0.9*var(--vw)),.85rem);font-weight:500;letter-spacing:.15em;text-transform:uppercase;color:rgba(255,255,255,.18)}
 .accent-purple .ey-badge{color:var(--purple)}.accent-purple .lesson-rule{background:var(--purple)}
@@ -1783,6 +1801,13 @@ const cov=document.createElement('div');cov.className='slide active';cov.dataset
 cov.innerHTML=`<div class="event-tag">Spatial Deck &middot; Open-Source Presentation Framework</div><h1 class="talk-title">Is XR Right<br>For Your Project?</h1><p class="talk-subtitle">A framework for spatial decisions &mdash; before you pick a headset or a studio</p><div class="speaker-card"><div><div class="speaker-name">A Spatial Deck Presentation</div><div class="speaker-co">github.com/spatial-deck</div></div></div>`;
 deck.appendChild(cov);allSlides.push(cov);
 
+// Agenda (Four-Step Outline steps 1-2): what this covers, how long, how to join in, and why it's worth their time
+const ORDINALS=['First','Second','Third','Fourth','Fifth','Sixth','Seventh','Eighth','Ninth','Tenth'];
+const _secLabel=s=>s.lesson.short||s.lesson.title.split('\n')[0];
+if(typeof AGENDA!=='undefined'&&AGENDA){const ag=document.createElement('div');ag.className='slide slide-lesson slide-agenda';ag.dataset.type='agenda';
+ag.innerHTML=`<div class="lesson-ey"><span class="ey-yr">Agenda</span>${AGENDA.time?`<span class="ey-sep">&middot;</span><span class="ey-badge">${AGENDA.time}</span>`:''}</div><h2 class="lesson-title">${AGENDA.title||'What We\u2019ll Cover'}</h2><ol class="agenda-list" style="--ag-cols:${SECTIONS.length<=5?SECTIONS.length:Math.ceil(SECTIONS.length/2)}">${SECTIONS.map((s,i)=>`<li style="--ag:var(--${s.accent||'teal'})"><span class="ag-n">${String(i+1).padStart(2,'0')}</span><span class="ag-t">${_secLabel(s)}</span></li>`).join('')}</ol>${AGENDA.why?`<p class="lesson-tagline agenda-why">${AGENDA.why}</p>`:''}${AGENDA.questions?`<div class="lesson-tags">${AGENDA.questions}</div>`:''}`;
+deck.appendChild(ag);allSlides.push(ag);}
+
 // Build sections
 SECTIONS.forEach((sec,si)=>{
   const ac=sec.accent!=='teal'?` accent-${sec.accent}`:'';
@@ -2027,6 +2052,11 @@ deck.appendChild(bon);allSlides.push(bon);
 const mapS=document.createElement('div');mapS.className='slide slide-map';mapS.dataset.type='map';
 mapS.innerHTML=`<div class="map-label">The Journey, Mapped</div><svg id="map-svg" viewBox="0 0 1000 600"></svg>`;
 deck.appendChild(mapS);allSlides.push(mapS);
+
+// Takeaways (Four-Step Outline step 4): restate only the points that matter, then the one action
+if(typeof TAKEAWAYS!=='undefined'&&TAKEAWAYS&&(TAKEAWAYS.points||[]).length){const tk=document.createElement('div');tk.className='slide slide-lesson slide-takeaways';tk.dataset.type='takeaways';
+tk.innerHTML=`<div class="lesson-ey"><span class="ey-yr">Takeaways</span></div><h2 class="lesson-title">${TAKEAWAYS.title||'What to Remember'}</h2><ol class="agenda-list takeaway-list" style="--ag-cols:${Math.min(TAKEAWAYS.points.length,3)}">${TAKEAWAYS.points.map((p,i)=>`<li style="--ag:var(--${['teal','purple','amber','rose'][i%4]})"><span class="ag-n">${String(i+1).padStart(2,'0')}</span><span class="ag-t">${p}</span></li>`).join('')}</ol>${TAKEAWAYS.action?`<p class="lesson-tagline takeaway-action">${TAKEAWAYS.action}</p>`:''}`;
+deck.appendChild(tk);allSlides.push(tk);}
 
 // Close slide with inline Agile Lens SVG logo
 const cls=document.createElement('div');cls.className='slide';cls.dataset.type='close';
@@ -2411,15 +2441,18 @@ let _lastVibMinute=-1,_lastVibTenSec=-1;
 function getSlideNotes(idx){
   const sl=allSlides[idx];if(!sl)return'';
   const ty=sl.dataset.type,si=+sl.dataset.section;
-  if(ty==='lesson'&&SECTIONS[si])return SECTIONS[si].lesson.notes||'';
+  // Numbered signpost + a breath before every section (speech coaching: numerical transitions, pause between sections)
+  if(ty==='lesson'&&SECTIONS[si]){const cue=`Signpost: "${ORDINALS[si]||'Next'}: ${_secLabel(SECTIONS[si])}." Breathe before you start.`;const n=SECTIONS[si].lesson.notes||'';return n?cue+'\n\n'+n:cue;}
   if(ty==='case'&&SECTIONS[si]){
     // figure out which case within the section
     let caseIdx=0;for(let j=lessonIdxs[si]+1;j<idx;j++){if(allSlides[j]?.dataset.type==='case')caseIdx++;}
     return SECTIONS[si].cases[caseIdx]?.notes||'';
   }
   if(ty==='bonus')return'Bonus lesson: rally the audience. This is the call to action. Build energy and end strong.';
-  if(ty==='cover')return'Welcome the audience. Wait for stragglers. Introduce yourself and the talk theme.';
-  if(ty==='close')return'Wrap up. Point to the QR codes. Thank the audience. Open for questions.';
+  if(ty==='cover')return'Welcome the audience. Wait for stragglers. Say the title, then go straight to the agenda: no bio. Mention your credentials later, in the chapter where they back up a point.';
+  if(ty==='agenda')return(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.notes)||('Tell them what you\u2019ll tell them: '+SECTIONS.map((s,i)=>(ORDINALS[i]||'Then')+', '+_secLabel(s)).join('; ')+'.'+(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.time?' It takes '+AGENDA.time+'.':'')+(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.questions?' '+AGENDA.questions+'.':'')+' Then tell them why it\u2019s worth their time'+(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.why?': '+AGENDA.why:'.')+' Pause before the first chapter.');
+  if(ty==='takeaways')return(typeof TAKEAWAYS!=='undefined'&&TAKEAWAYS&&TAKEAWAYS.notes)||'Tell them what you told them: only these points, then the one action. Slow down; this is what they\u2019ll repeat to someone tomorrow.';
+  if(ty==='close')return'Thank the audience. Point to the QR codes. Open for questions; the threads you left open on purpose are the ones you want them to ask about.';
   if(ty==='map')return'The constellation map is a visual summary of the journey. Let it breathe for a moment before moving on.';
   if(ty==='settings')return'Settings slide. Not shown to the audience during presentation mode.';
   return'';

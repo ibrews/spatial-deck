@@ -154,11 +154,41 @@ The framework automatically generates these slide types. You don't create most o
 |------|--------|-----------|
 | `settings` | Auto-generated (slide 0) | Theme editor, hidden from navigation |
 | `cover` | Hardcoded | Title slide with the deck name |
+| `agenda` | `AGENDA` constant + `SECTIONS` | What the talk covers, how long, how to join in, and why to listen |
 | `lesson` | Each `SECTIONS[i].lesson` | Year + lesson number + title + tagline |
 | `case` | Each `SECTIONS[i].cases[j]` | Image/media + title + bullets |
 | `bonus` | `BONUS` constant | Amber-accent closing statement |
 | `map` | Auto-generated | Animated constellation of all lessons |
+| `takeaways` | `TAKEAWAYS` constant | The 2-3 points to remember, plus one action |
 | `close` | Hardcoded | QR code + contact info |
+
+---
+
+## Talk Structure (Four-Step Outline)
+
+Every deck follows the same four steps, from a professional speech coach's outline:
+
+1. **Tell them what you'll tell them.** The `agenda` slide lists every chapter (from `lesson.short`, falling back to the first line of `lesson.title`), plus `AGENDA.time` and `AGENDA.questions` (when and how to ask).
+2. **Tell them why they should listen.** `AGENDA.why` is one sentence on what the audience gets just for listening, whether or not they end up agreeing.
+3. **Tell them.** The chapters in `SECTIONS`.
+4. **Tell them what you told them.** The `takeaways` slide restates only the 2-3 most important points (`TAKEAWAYS.points`) and one action (`TAKEAWAYS.action`), before the close.
+
+```javascript
+const AGENDA = { title:'What We\u2019ll Cover', time:'20 minutes', questions:'Questions at the end',
+  why:'One sentence: why this audience should spend the time.' };
+const TAKEAWAYS = { title:'What to Remember', points:['First point.','Second point.'], action:'The one thing to do next.' };
+```
+
+Both live in the first script block after `BONUS`. Either can carry a `notes` field to override its default speaker notes. Delete a constant to drop its slide.
+
+Rules that go with it:
+
+- **No bio opener.** Go from the cover straight to the agenda. Mention credentials in the chapter where they back up a point.
+- **Numbered signposts.** The presenter notes start every chapter with `Signpost: "Second: <short>." Breathe before you start.` Say the number out loud.
+- **One name per concept.** Use the same term for the same idea on every slide.
+- **Less is more.** Cut anything that doesn't support a takeaway, and leave one thread open on purpose so the Q&A lands on a topic you care about.
+
+`python3 tools/lint_deck.py` checks this: it warns on a missing `AGENDA`, an empty `AGENDA.why`, missing `TAKEAWAYS` or a bio-style first chapter, and notes more than 3 takeaways, a missing action or a chapter without `lesson.short`.
 
 ---
 

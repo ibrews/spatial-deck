@@ -23,10 +23,10 @@ index.html
 ├── <style> .......................... All CSS (~200 lines, minified)
 ├── <script type="importmap"> ....... Three.js CDN mapping
 ├── <div id="deck"> ................. Slide container (empty, JS fills it)
-├── <script> (first) ................ SECTIONS config + BONUS const (~50 lines)
+├── <script> (first) ................ SECTIONS config + BONUS, AGENDA, TAKEAWAYS consts
 └── <script> (second, main) ......... Everything else (~750 lines):
     ├── Settings slide creation + theme editor
-    ├── Cover / Bonus / Map / Close slide creation
+    ├── Cover / Agenda / Bonus / Map / Takeaways / Close slide creation
     ├── SECTIONS.forEach → lesson + case slide generation
     ├── buildMediaCycler() function
     ├── Auto-wrap static images

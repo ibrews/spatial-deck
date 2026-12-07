@@ -15,6 +15,11 @@ Spatial Deck is a single-file HTML presentation framework. Everything lives in `
 - **Never add npm/webpack/vite/etc.** Zero build process is a core feature.
 - The only external dependency is Three.js via CDN import map (optional, for constellation map).
 
+### Talk Structure
+- Every talk keeps an `AGENDA` (with a real `why`) and `TAKEAWAYS` (2-3 points + one action). This is the Four-Step Outline; see `docs/wiki/02-content-authoring.md` § Talk Structure.
+- Never open with a bio or "Who We Are" slide. Put credentials in the chapter speaker notes where they back up a point.
+- Run `python3 tools/lint_deck.py` before handing a talk over; fix every structure warning or say why it stays.
+
 ### Editing SECTIONS
 - The `SECTIONS` array near the top of the second `<script>` block drives all slide content.
 - Changing SECTIONS automatically regenerates slides on page load.

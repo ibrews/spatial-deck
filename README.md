@@ -95,7 +95,8 @@ Draft dumb, make it amazing, ship it back out — every leg is tooled:
 8. **Open any talk from the [Talks built with Spatial Deck](#-talks-built-with-spatial-deck) table** and press `→` — each is a live, single-file deck you can read the source of and fork.
 9. **Resize your browser to phone width, or run the sweep at `375 812`** — every slide letterboxes onto a fixed 1920×1080 stage instead of reflowing, so nothing clips. `python3 tools/serve_deck.py --port 8411` then `node tools/sweep_deck.mjs http://localhost:8411/ /tmp/sweep 375 812 phone` proves it: exit 0, `problemSlides: 0`, plus contact sheets you can open.
 10. **Run `bash tools/tests/test_steps.sh`**: it builds a fixture deck from the template and runs `node tools/sweep_deck.mjs --steps` twice. The good deck passes; the broken deck fails on exactly its three planted defects (a dead click, an iframe that reports the wrong step count, a module that sneaks in its own substeps). Open the contact sheets it prints: every substep is a captioned tile.
-11. **Run `python3 tools/slide.py list .`** to see the slide-module library (`core/lane`, `core/timeline`, `core/venn`, …) with step counts and durations, then open `slides/core/venn/venn.html` directly: it plays on its own, `?static` shows the final frame and `?t=5` the frame at 5 s. See [Slide modules](#-slide-modules).
+11. **Delete the `TAKEAWAYS` const near the top of `index.html` and run `python3 tools/lint_deck.py`**: the takeaways slide disappears from the deck and the lint report warns that the close never restates what to remember. Restore it (`git checkout index.html`) and the warning goes away.
+12. **Run `python3 tools/slide.py list .`** to see the slide-module library (`core/lane`, `core/timeline`, `core/venn`, …) with step counts and durations, then open `slides/core/venn/venn.html` directly: it plays on its own, `?static` shows the final frame and `?t=5` the frame at 5 s. See [Slide modules](#-slide-modules).
 
 ---
 
@@ -149,11 +150,17 @@ Case studies show an image/media area alongside the title, subtitle, and bullet 
 | Type | Created From | Purpose |
 |------|-------------|---------|
 | `cover` | Hardcoded | Title slide |
+| `agenda` | `AGENDA` const + `SECTIONS` | What the talk covers (one entry per chapter), how long, how to ask questions, and why it's worth the audience's time |
 | `lesson` | `SECTIONS[].lesson` | Year + lesson title + tagline |
 | `case` | `SECTIONS[].cases[]` | Image/media + title + bullets |
 | `bonus` | `BONUS` const | Special amber-accent closer |
 | `map` | Auto-generated | Animated constellation of all lessons |
+| `takeaways` | `TAKEAWAYS` const | The 2–3 points to remember, plus one action |
 | `close` | Hardcoded | QR codes + contact info |
+
+### Talk Structure (Four-Step Outline)
+
+The template follows a speech coach's four-step outline: say what you'll cover and **why the audience should listen** (`agenda`, slide 2), deliver it (`SECTIONS`), then restate **only the most important points** and one action (`takeaways`). Open with the agenda, not a bio: mention credentials in the chapter where they back up a point. The presenter notes add a numbered signpost ("Second: FRICTION BUDGET") and a breath cue to every chapter. `python3 tools/lint_deck.py` warns when the agenda, its why-line or the takeaways are missing. Details: [Content Authoring § Talk Structure](docs/wiki/02-content-authoring.md#talk-structure-four-step-outline).
 | `settings` | Auto-generated | Hidden slide 0 with live controls |
 
 ### Case Study Layout Types
