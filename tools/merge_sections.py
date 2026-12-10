@@ -31,8 +31,8 @@ SECTIONS_OPEN = re.compile(r"^\s*const\s+SECTIONS\s*=\s*\[", re.MULTILINE)
 
 
 def js_string(s: str) -> str:
-    """Emit a JS single-quoted string literal with minimal escaping."""
-    return "'" + s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n") + "'"
+    """Emit a string literal suitable for an inline script."""
+    return json.dumps(s, ensure_ascii=False).replace("<", r"\u003c")
 
 
 def emit_case(c: dict, indent: str = "      ") -> str:

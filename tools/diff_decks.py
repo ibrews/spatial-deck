@@ -27,22 +27,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from lint_deck import extract_sections  # node-backed for .html
+from deck_data import load_sections as load
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-
-
-def load(path: Path) -> list[dict]:
-    """Accepts either an HTML file (extracts SECTIONS) or a chapter JSON
-    (returns [chapter]) or a SECTIONS-JSON dump."""
-    if path.suffix == ".html":
-        return extract_sections(path)
-    data = json.loads(path.read_text())
-    if isinstance(data, list):
-        return data  # already SECTIONS-shape
-    if isinstance(data, dict) and "cases" in data:
-        return [data]  # single chapter
-    raise ValueError(f"Don't know how to interpret {path} (expected SECTIONS list or chapter dict)")
 
 
 def _chapter_key(ch: dict, idx: int) -> str:
@@ -205,4 +192,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (ValueError, OSError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(2)

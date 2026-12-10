@@ -57,6 +57,8 @@ index.html
 - `\n` in bullets renders as `<br>`
 - `notes` field is optional; used by speaker notes system
 
+Offline tooling reads `SECTIONS`, `AGENDA`, and `TAKEAWAYS` as data literals via `tools/deck_data.py`. Use strings, numbers, arrays, objects, booleans, or null in these declarations. Comments, unquoted keys, and trailing commas are supported. Keep executable slide behavior in the builders and modules.
+
 ### Slide Types & dataset Attributes
 - `dataset.type`: `'settings'`, `'cover'`, `'lesson'`, `'case'`, `'bonus'`, `'map'`, `'close'`
 - `dataset.year`: the section's year (string)

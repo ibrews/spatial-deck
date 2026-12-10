@@ -29,11 +29,11 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+from deck_data import extract_const, extract_sections
 from fleet_client import call_json, ENDPOINTS  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -41,92 +41,20 @@ DEFAULT_HTML = REPO_ROOT / "index.html"
 
 SEVERITY_ORDER = {"error": 0, "warn": 1, "info": 2}
 
-EXTRACT_JS = r"""
-const fs = require('fs');
-const html = fs.readFileSync(process.argv[1], 'utf8');
-// Grab from `const SECTIONS = [` through the matching `];` at column 0.
-const startRe = /^const\s+SECTIONS\s*=\s*\[/m;
-const m = startRe.exec(html);
-if (!m) { console.error('SECTIONS not found'); process.exit(2); }
-const startIdx = m.index + m[0].length - 1;  // index of the opening `[`
-// Walk forward tracking bracket depth, ignoring brackets inside strings/comments.
-let i = startIdx, depth = 0, inS = null, inC = null;
-while (i < html.length) {
-  const ch = html[i], nx = html[i+1];
-  if (inC === '//') { if (ch === '\n') inC = null; i++; continue; }
-  if (inC === '/*') { if (ch === '*' && nx === '/') { inC = null; i += 2; continue; } i++; continue; }
-  if (inS) {
-    if (ch === '\\') { i += 2; continue; }
-    if (ch === inS) { inS = null; }
-    i++; continue;
-  }
-  if (ch === '/' && nx === '/') { inC = '//'; i += 2; continue; }
-  if (ch === '/' && nx === '*') { inC = '/*'; i += 2; continue; }
-  if (ch === '"' || ch === "'" || ch === '`') { inS = ch; i++; continue; }
-  if (ch === '[') depth++;
-  else if (ch === ']') { depth--; if (depth === 0) { i++; break; } }
-  i++;
-}
-const literal = html.slice(startIdx, i);
-// Evaluate in a tiny sandbox (SECTIONS is pure data).
-const SECTIONS = eval(literal);
-process.stdout.write(JSON.stringify(SECTIONS));
-"""
-
-
-def extract_sections(html_path: Path) -> list[dict]:
-    """Ask node to eval `const SECTIONS = [...]` out of index.html and return
-    it as a Python list of dicts."""
-    try:
-        out = subprocess.run(
-            ["node", "-e", EXTRACT_JS, "--", str(html_path)],
-            capture_output=True, text=True, check=True, timeout=10,
-        )
-    except FileNotFoundError:
-        raise RuntimeError("node is required for SECTIONS extraction. Install from nodejs.org.")
-    except subprocess.CalledProcessError as e:
-        raise RuntimeError(f"node failed to extract SECTIONS:\n{e.stderr}")
-    return json.loads(out.stdout)
-
-
-EXTRACT_CONST_JS = r"""
-const fs = require('fs');
-const html = fs.readFileSync(process.argv[1], 'utf8');
-const name = process.argv[2];
-// `const NAME = {` or `= [` at column 0; print null when the deck doesn't define it.
-const m = new RegExp('^const\\s+' + name + '\\s*=\\s*[\\[{]', 'm').exec(html);
-if (!m) { process.stdout.write('null'); process.exit(0); }
-const startIdx = m.index + m[0].length - 1;
-let i = startIdx, depth = 0, inS = null, inC = null;
-while (i < html.length) {
-  const ch = html[i], nx = html[i+1];
-  if (inC === '//') { if (ch === '\n') inC = null; i++; continue; }
-  if (inC === '/*') { if (ch === '*' && nx === '/') { inC = null; i += 2; continue; } i++; continue; }
-  if (inS) { if (ch === '\\') { i += 2; continue; } if (ch === inS) inS = null; i++; continue; }
-  if (ch === '/' && nx === '/') { inC = '//'; i += 2; continue; }
-  if (ch === '/' && nx === '*') { inC = '/*'; i += 2; continue; }
-  if (ch === '"' || ch === "'" || ch === '`') { inS = ch; i++; continue; }
-  if (ch === '[' || ch === '{') depth++;
-  else if (ch === ']' || ch === '}') { depth--; if (depth === 0) { i++; break; } }
-  i++;
-}
-process.stdout.write(JSON.stringify(eval('(' + html.slice(startIdx, i) + ')')));
-"""
-
-
-def extract_const(html_path: Path, name: str):
-    """Return a top-level `const NAME = {...}` / `[...]` literal as Python data, or None if absent."""
-    out = subprocess.run(["node", "-e", EXTRACT_CONST_JS, "--", str(html_path), name],
-                         capture_output=True, text=True, check=True, timeout=10)
-    return json.loads(out.stdout)
-
-
 BIO_RE = re.compile(r"\b(who (we|i) (are|am)|about (us|me)|meet the team|our team|my background)\b", re.I)
 
 
 def check_outline(sections: list[dict], agenda, takeaways) -> list[dict]:
     """Four-Step Outline: open with what this covers and why to listen, close with the takeaways + one action."""
     out: list[dict] = []
+    for name, value in (("AGENDA", agenda), ("TAKEAWAYS", takeaways)):
+        if value is not None and not isinstance(value, dict):
+            raise ValueError(f"{name} must be an object")
+    if agenda and not isinstance(agenda.get("why", ""), str):
+        raise ValueError("AGENDA.why must be text")
+    if takeaways and (not isinstance(takeaways.get("points", []), list)
+                      or not isinstance(takeaways.get("action", ""), str)):
+        raise ValueError("expected TAKEAWAYS.points to be an array and action to be text")
     if not agenda:
         out.append({"sev": "warn", "where": "AGENDA", "msg": "no AGENDA: the deck never says what it covers or why to listen (Four-Step Outline steps 1-2)"})
     elif not (agenda.get("why") or "").strip():
@@ -181,9 +109,9 @@ def check_chapter(ch: dict, idx: int) -> list[dict]:
         img = (c.get("img") or "").strip()
         bullets = c.get("bullets") or []
 
-        if not title:
+        if not title and not c.get("use"):
             out.append({"sev": "error", "where": cloc, "msg": "case has no title"})
-        else:
+        elif title:
             titles_seen.setdefault(title.lower(), []).append(ci)
 
         title_plain = title.replace("\n", " ")
@@ -365,4 +293,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (ValueError, OSError) as exc:
+        sys.exit(f"lint_deck: {exc}")

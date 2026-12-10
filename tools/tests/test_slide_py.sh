@@ -19,26 +19,40 @@ mod() { # mod <deck> <ns/id> <extra defineSlide fields> <render body>
   printf "SD.defineSlide({ id: '%s', steps: 0, %s render(el) { %s return {}; } });\n" "$2" "$3" "$4" > "$1/slides/$2/slide.js"
 }
 
-# ── source repo with a bare remote ──
-SRC="$W/src"; git init -q --bare "$W/remote.git"; deck "$SRC"
-git -C "$SRC" init -q -b main; git -C "$SRC" remote add origin "$W/remote.git"
-mod "$SRC" t/clean "" "el.textContent='clean';"
-git -C "$SRC" add -A; git -C "$SRC" -c user.name=t -c user.email=t@t commit -qm init; git -C "$SRC" push -q origin main 2>/dev/null
+# --existing-history exercises the same provenance checks without creating commits or pushing.
+# Borrow this checkout's objects and move only the temp clone's remote-tracking ref.
+SRC="$W/src"
+if [[ ${1:-} == --existing-history ]]; then
+  clean=core/intro-lens
+  git clone -q --shared --single-branch --no-checkout "$REPO" "$SRC" || exit 2
+  git -C "$SRC" checkout HEAD -- "slides/$clean" || exit 2
+else
+  clean=t/clean
+  git init -q --bare "$W/remote.git"; deck "$SRC"
+  git -C "$SRC" init -q -b main; git -C "$SRC" remote add origin "$W/remote.git"
+  mod "$SRC" "$clean" "" "el.textContent='clean';"
+  git -C "$SRC" add -A; git -C "$SRC" -c user.name=t -c user.email=t@t commit -qm init; git -C "$SRC" push -q origin main 2>/dev/null
+fi
 mod "$SRC" t/untracked "" "el.textContent='never committed';"
 
 DST="$W/dst"; deck "$DST"
-expect 0 "pull of a committed + pushed module succeeds"            "pulled t/clean"     $SLIDE pull "$SRC" t/clean --into "$DST"
-grep -q '"dirty"' "$DST/slides/t/clean/.pulled.json" && bad "clean pull should not record dirty" || ok "clean pull records no dirty field"
+expect 0 "pull of a committed + pushed module succeeds"            "pulled $clean"     $SLIDE pull "$SRC" "$clean" --into "$DST"
+grep -q '"dirty"' "$DST/slides/$clean/.pulled.json" && bad "clean pull should not record dirty" || ok "clean pull records no dirty field"
 expect 1 "pull of an untracked module is refused"                  "untracked: slides/t/untracked" $SLIDE pull "$SRC" t/untracked --into "$DST"
 [ -e "$DST/slides/t/untracked" ] && bad "refused pull must copy nothing" || ok "refused pull copied nothing"
 expect 0 "--dirty pulls it anyway"                                 "pulled with --dirty" $SLIDE pull "$SRC" t/untracked --into "$DST" --dirty
 grep -q 'untracked: slides/t/untracked' "$DST/slides/t/untracked/.pulled.json" && ok "--dirty is recorded in .pulled.json" || bad "--dirty not recorded"
 
-git -C "$SRC" add -A; git -C "$SRC" -c user.name=t -c user.email=t@t commit -qm local-only   # committed, never pushed
-mod "$SRC" t/clean "" "el.textContent='clean v2';"; git -C "$SRC" add -A; git -C "$SRC" -c user.name=t -c user.email=t@t commit -qm v2
-expect 1 "pull from a commit no remote holds is refused"           "not on any remote branch" $SLIDE pull "$SRC" t/clean --into "$DST" --force
-echo "local only" >> "$SRC/slides/t/clean/slide.js"
-expect 1 "pull of a modified (uncommitted) file is refused"        "uncommitted change: slides/t/clean/slide.js" $SLIDE pull "$SRC" t/clean --into "$DST" --force
+if [[ ${1:-} == --existing-history ]]; then
+  tracking=$(git -C "$SRC" rev-parse --symbolic-full-name '@{upstream}') || exit 2
+  git -C "$SRC" update-ref "$tracking" HEAD^ || exit 2
+else
+  git -C "$SRC" add -A; git -C "$SRC" -c user.name=t -c user.email=t@t commit -qm local-only   # committed, never pushed
+  mod "$SRC" "$clean" "" "el.textContent='clean v2';"; git -C "$SRC" add -A; git -C "$SRC" -c user.name=t -c user.email=t@t commit -qm v2
+fi
+expect 1 "pull from a commit no remote holds is refused"           "not on any remote branch" $SLIDE pull "$SRC" "$clean" --into "$DST" --force
+echo "local only" >> "$SRC/slides/$clean/slide.js"
+expect 1 "pull of a modified (uncommitted) file is refused"        "uncommitted change: slides/$clean/slide.js" $SLIDE pull "$SRC" "$clean" --into "$DST" --force
 
 # ── runtime dependencies (importmap) ──
 H="$W/host"; deck "$H"

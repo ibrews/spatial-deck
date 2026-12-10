@@ -28,7 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from fleet_client import call_json, ENDPOINTS  # noqa: E402
-from lint_deck import extract_sections  # reuse node-backed extractor
+from deck_data import extract_sections
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_HTML = REPO_ROOT / "index.html"
@@ -50,7 +50,7 @@ def classify_notes(notes: str) -> tuple[str, int]:
     # Count explicit bullet markers.
     lines = [ln for ln in notes.splitlines() if ln.strip()]
     bullet_lines = [ln for ln in lines if BULLET_MARK_RE.match(ln)]
-    if bullet_lines and len(bullet_lines) >= len(lines) // 2:
+    if bullet_lines and 2 * len(bullet_lines) >= len(lines):
         return "bullets", max(SEC_DEFAULT, len(bullet_lines) * SEC_PER_BULLET)
     words = len(WORDS_RE.findall(notes))
     if words < 8:
@@ -67,7 +67,7 @@ def estimate_case(case: dict) -> dict:
         bc = len(case.get("bullets") or [])
         secs = SEC_CASE_BASE + bc * SEC_PER_CASE_BULLET
     return {
-        "title": case.get("title", "").replace("\n", " ")[:60],
+        "title": (case.get("title") or "").replace("\n", " ")[:60],
         "kind": kind,
         "seconds": secs,
         "words": len(WORDS_RE.findall(notes)),
