@@ -62,7 +62,6 @@ async function loadChromium() {
   if (!pw) { console.error('sweep_deck: needs playwright (npm i playwright) or PLAYWRIGHT_CORE=/abs/node_modules/playwright-core'); process.exit(2); }
   return { chromium: req(pw).chromium, exe: process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' };
 }
-const { chromium, exe: CHROME_EXE } = await loadChromium();
 
 // Known-benign network noise. Keep this list SHORT and give every entry a reason:
 // anything here is invisible to the verdict, so a wrong entry hides a real defect.
@@ -85,6 +84,14 @@ if (!url || !outDir) {
 }
 const W = +(wStr || 1920), H = +(hStr || 1080);
 const tag = tagArg || `${W}x${H}`;
+if (![W,H].every(n => Number.isSafeInteger(n) && n > 0) || /[/\\\x00]/.test(tag)) {
+  console.error('sweep_deck: expected positive integer dimensions and a filename tag');
+  process.exit(2);
+}
+const target = new URL(url);
+target.searchParams.set('view', '');
+if (STEPS && !LIVE) target.searchParams.set('reduced', '');
+const { chromium, exe: CHROME_EXE } = await loadChromium();
 const frames = path.join(outDir, 'f-' + tag);
 rmSync(frames, { recursive: true, force: true });
 mkdirSync(frames, { recursive: true });
@@ -111,8 +118,7 @@ p.on('response', (r) => {
   if (r.status() >= 400 && !THIRD_PARTY.test(r.url())) failed.push(r.url() + ' :: HTTP ' + r.status());
 });
 
-const q = 'view' + (STEPS && !LIVE ? '&reduced' : '');
-await p.goto(url + (url.includes('?') ? '&' : '?') + q, { waitUntil: 'load' });
+await p.goto(target.href, { waitUntil: 'load' });
 // The step indicator and the 'playing' spinner change on every click; hidden so a dead step really looks identical.
 if (STEPS) await p.addStyleTag({ content: '.bg,#stars,#step-indicator,#nav-playing{visibility:hidden!important}' });
 await p.waitForTimeout(2500);
@@ -237,6 +243,7 @@ const problemSlides = per.filter((x) => x.err || x.overflow?.length || x.badImg?
 const stepSlides = STEPS ? per.filter((x) => x.steps?.problems?.length) : [];
 
 const failedBecause = [];
+if (!total) failedBecause.push('no slides found');
 if (e.unexpected.length) failedBecause.push(`${e.unexpected.length} unexpected console/page error(s)`);
 if (f.unexpected.length) failedBecause.push(`${f.unexpected.length} unexpected failed request(s)`);
 if (problemSlides.length) failedBecause.push(`${problemSlides.length} problem slide(s)`);

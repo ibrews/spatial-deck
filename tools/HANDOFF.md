@@ -27,7 +27,7 @@ If the user is here for **something CLAUDE-first** (judgment, UX, narrative) —
 | **Markdown import** | Regex parses `#`/`##`/`-`/`![]()`/`>` deterministically → optional `--tighten` via `llama3.1:8b@Sam` with `qwen3:8b@MBP` fallback → merger splices chapter | (this PR) |
 | **HTML import** | BeautifulSoup chunks by `<section>`/headings → `qwen2.5-coder:14b@Archie` normalizes to `{title,subtitle,bullets}` with `qwen3-coder:30b@MBP` fallback → images (incl. `data:` URIs) land in `media/import-*/` | (this PR) |
 | **PDF import** | `pdfplumber` per-page text sorted by y/x → `llama3.1:8b@Sam` normalizes → `page.crop().to_image()` for embedded rasters | 3a10a79-ish |
-| **Slide linter** | Node subprocess evals SECTIONS as data → static checks (title/bullet length, dup titles, orphan numbers, empty taglines) → optional `--llm` semantic pass via `llama3.1:8b@Sam`. Never mutates. | acd4ff6 |
+| **Slide linter** | Python reads SECTIONS data literals → static checks (title/bullet length, dup titles, orphan numbers, empty taglines) → optional `--llm` semantic pass via `llama3.1:8b@Sam`. Never mutates. | acd4ff6 |
 | **Timing estimator** | Same extractor → 150wpm/20s-per-bullet formula → markdown/JSON report with pacing traffic-light against `--target`; `--generate` drafts notes via `llama3.1:8b@Sam` | 3a10a79 |
 | **Alt-text generator** | Vision via `gemma3:12b@Lenny` over local image paths in SECTIONS. JSON patch output only. `--scan-media` lists orphans. | 3451dcc |
 | **Palette extractor** | Pillow + pure-Python k-means++ → hue/luminance map to token schema, synth missing accent hues from primary. Optional `--vibe` via Lenny vision. Round-trips through `import_tokens.py`. | 1ad39d4 |

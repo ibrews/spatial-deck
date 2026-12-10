@@ -20,8 +20,11 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
+import re
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).parent))
 from lint_deck import extract_sections  # noqa: E402
@@ -84,7 +87,7 @@ def render_case(c: dict, idx: int) -> list[str]:
         out.append("<ul>")
         for b in bullets:
             if isinstance(b, str) and b.strip():
-                out.append(f"<li>{esc(b)}</li>")
+                out.append("<li>" + "<br>".join(esc(b).split("\n")) + "</li>")
         out.append("</ul>")
     notes = (c.get("notes") or "").strip()
     if notes:
@@ -96,9 +99,9 @@ def render_case(c: dict, idx: int) -> list[str]:
 def render_chapter(ch: dict, ch_idx: int) -> list[str]:
     accent = ACCENTS.get((ch.get("accent") or "").strip(), ACCENTS["teal"])
     lesson = ch.get("lesson") or {}
-    year = esc(ch.get("year") or f"#{ch_idx}")
+    year = esc(str(ch.get("year", f"#{ch_idx}")))
     title = esc(lesson.get("title") or "")
-    tagline = esc(lesson.get("tagline") or "")
+    tagline = "<br>".join(esc(part) for part in re.split(r"<br\s*/?>", lesson.get("tagline") or "", flags=re.I))
     short = esc(lesson.get("short") or "")
     tags = esc(lesson.get("tags") or "")
     out = [f'<header class="chapter" style="--accent:{accent}">']
@@ -115,7 +118,8 @@ def render_chapter(ch: dict, ch_idx: int) -> list[str]:
     return out
 
 
-def render(sections: list[dict], title: str) -> str:
+def render(sections: list[dict], title: str, base_href: str = "") -> str:
+    base = f'<base href="{esc(base_href)}">\n' if base_href else ""
     body: list[str] = []
     for i, ch in enumerate(sections):
         body.extend(render_chapter(ch, i))
@@ -125,7 +129,7 @@ def render(sections: list[dict], title: str) -> str:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc(title)}</title>
+{base}<title>{esc(title)}</title>
 <style>{CSS}</style>
 </head>
 <body>
@@ -188,7 +192,7 @@ def structural_fidelity(sections: list[dict]) -> tuple[list[dict], list[str]]:
                 drops.append({"slide": f"ch{si}.case{ci}", "title": title, "degraded": notes})
     deck_notes = ["cover/bonus/map/close slides not exported (SECTIONS chapters+cases only)"]
     if any_relative_img:
-        deck_notes.append("image paths are repo-relative — keep the outline inside the repo (or copy media/) for images to resolve")
+        deck_notes.append("local images reference the source deck’s media; keep those files available when sharing the outline")
     return drops, deck_notes
 
 
@@ -228,7 +232,16 @@ def main() -> int:
             return 2
         sections = [sections[args.chapter]]
 
-    out = render(sections, args.title)
+    base = ""
+    if args.out:
+        source_dir = args.html.resolve().parent
+        try:
+            relative = os.path.relpath(source_dir, args.out.resolve().parent)
+            if relative != ".":
+                base = quote(Path(relative).as_posix()) + "/"
+        except ValueError:  # Windows paths on different volumes
+            base = source_dir.as_uri().rstrip("/") + "/"
+    out = render(sections, args.title, base)
     if args.out:
         args.out.write_text(out)
         print(f"[done] Wrote {args.out}", file=sys.stderr)

@@ -27,13 +27,16 @@ import argparse
 import base64
 import hashlib
 import json
-import mimetypes
 import re
 import sys
-import urllib.parse
 from pathlib import Path
 
-from bs4 import BeautifulSoup, Tag
+from typing import TYPE_CHECKING
+
+from deck_assets import local_asset
+
+if TYPE_CHECKING:
+    from bs4 import BeautifulSoup, Tag
 
 sys.path.insert(0, str(Path(__file__).parent))
 from fleet_client import call_json, ENDPOINTS  # noqa: E402
@@ -88,6 +91,8 @@ IMG_EXT = {
 def find_slides(soup: BeautifulSoup) -> list[Tag]:
     """Return the list of slide-level Tags. Tries structural selectors first,
     falls back to heading-based chunking."""
+    from bs4 import Tag
+
     for sel in SLIDE_SELECTORS:
         hits = soup.select(sel)
         # Filter out empties / navigations / scripts.
@@ -148,13 +153,15 @@ def copy_image(src: str, source_html_path: Path, out_dir: Path, idx: int, pic_n:
     """Resolve src (data URI / relative / abs) into a copied media path.
     Returns the repo-relative path or '' if we can't materialize it."""
     if src.startswith("data:"):
-        m = re.match(r"data:([^;]+);base64,(.+)", src)
+        m = re.fullmatch(r"data:([^;]+);base64,(.+)", src, re.S)
         if not m:
             return ""
         mime, b64 = m.group(1), m.group(2)
-        ext = IMG_EXT.get(mime, mimetypes.guess_extension(mime) or ".bin")
+        ext = IMG_EXT.get(mime.lower())
+        if not ext:
+            return ""
         try:
-            blob = base64.b64decode(b64)
+            blob = base64.b64decode("".join(b64.split()), validate=True)
         except Exception:
             return ""
         digest = hashlib.sha1(blob).hexdigest()[:8]
@@ -168,9 +175,8 @@ def copy_image(src: str, source_html_path: Path, out_dir: Path, idx: int, pic_n:
         return src
 
     # Relative path — resolve against the source HTML's directory.
-    src_unquoted = urllib.parse.unquote(src)
-    candidate = (source_html_path.parent / src_unquoted).resolve()
-    if not candidate.exists() or not candidate.is_file():
+    candidate = local_asset(source_html_path.parent, src)
+    if candidate is None or not candidate.is_file():
         return ""
     try:
         blob = candidate.read_bytes()
@@ -182,6 +188,14 @@ def copy_image(src: str, source_html_path: Path, out_dir: Path, idx: int, pic_n:
     if not out.exists():
         out.write_bytes(blob)
     return str(out.relative_to(REPO_ROOT))
+
+
+def first_image(images, source, out_dir, idx):
+    for number, (src, alt) in enumerate(images):
+        path = copy_image(src, source, out_dir, idx, number)
+        if path:
+            return path, alt
+    return "", ""
 
 
 def normalize_with_llm(title: str, body: list[str], items: list[str]) -> dict:
@@ -239,6 +253,11 @@ def main() -> int:
         print(f"ERROR: {args.html} not found", file=sys.stderr)
         return 2
 
+    try:
+        from bs4 import BeautifulSoup
+    except ImportError:
+        print("ERROR: HTML import requires beautifulsoup4", file=sys.stderr)
+        return 2
     raw = args.html.read_text(encoding="utf-8", errors="replace")
     soup = BeautifulSoup(raw, "html.parser")
 
@@ -262,17 +281,7 @@ def main() -> int:
     for i, s in enumerate(slides, 1):
         raw_slide = extract_slide(s)
 
-        # Copy/decode images.
-        img_path = ""
-        for pic_n, (src, alt) in enumerate(raw_slide["images"]):
-            resolved = copy_image(src, args.html.resolve(), media_dir, i, pic_n)
-            if resolved:
-                img_path = resolved
-                break
-        # Prefer alt text of chosen image as a subtitle candidate.
-        alt_fallback = ""
-        if raw_slide["images"]:
-            alt_fallback = raw_slide["images"][0][1]
+        img_path, alt_fallback = first_image(raw_slide["images"], args.html.resolve(), media_dir, i)
 
         if args.no_llm:
             entry = fallback_entry(raw_slide["title"], raw_slide["body"], raw_slide["items"])

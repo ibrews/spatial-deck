@@ -42,7 +42,7 @@ DEFAULT_HTML = REPO_ROOT / "index.html"
 
 def emit_case(c: dict) -> list[str]:
     lines: list[str] = []
-    title = (c.get("title") or "").replace("\n", " ").strip() or "(untitled)"
+    title = (c.get("title") or "").strip().replace("\n", "<br>") or "(untitled)"
     lines.append(f"## {title}")
     lines.append("")
     subtitle = (c.get("subtitle") or "").strip()
@@ -58,7 +58,7 @@ def emit_case(c: dict) -> list[str]:
     bullets = c.get("bullets") or []
     for b in bullets:
         if isinstance(b, str) and b.strip():
-            lines.append(f"- {b.strip()}")
+            lines.append("- " + b.strip().replace("\n", "  \n  "))
     if bullets:
         lines.append("")
     notes = (c.get("notes") or "").strip()
@@ -72,7 +72,7 @@ def emit_case(c: dict) -> list[str]:
 def emit_chapter(ch: dict) -> list[str]:
     lines: list[str] = []
     lesson = ch.get("lesson") or {}
-    ch_title = (lesson.get("title") or ch.get("year") or "Chapter").replace("\n", " / ").strip()
+    ch_title = str(lesson.get("title") or ch.get("year") or "Chapter").replace("\n", " / ").strip()
     lines.append(f"# {ch_title}")
     lines.append("")
     tagline = (lesson.get("tagline") or "").strip()
@@ -81,7 +81,7 @@ def emit_chapter(ch: dict) -> list[str]:
         lines.append("")
     # Surface lesson-level config as a YAML-ish HTML comment so re-imports round-trip.
     meta_pairs: list[tuple[str, str]] = []
-    year = (ch.get("year") or "").strip()
+    year = str(ch.get("year") if ch.get("year") is not None else "").strip()
     accent = (ch.get("accent") or "").strip()
     raw_title = (lesson.get("title") or "").strip()
     short = (lesson.get("short") or "").strip()
