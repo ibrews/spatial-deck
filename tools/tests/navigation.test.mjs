@@ -123,16 +123,11 @@ test('notes follow case identity after slides are reordered', () => {
   assert.equal(n.run('getSlideNotes(1)'), 'Second');
 });
 
-test('presenter counter uses the same indices as deep links and the deck HUD', () => {
-  const n=navigation(), messages=[];
-  Object.assign(n.context, {_notesCh:{postMessage:d=>messages.push(d)}, _notesWin:null, getSlideNotes:()=>''});
+test('an untitled slide is named by the index deep links and the deck HUD use', () => {
+  const n=navigation();  // the presenter window's own numbering is checked in presenter.browser.mjs
   n.slides.forEach(s=>s.querySelector=()=>null);
   n.run(block('function getSlideTitle(idx)', '// Toggle inline notes'));
-  n.run(block('function sendNotesUpdate()', '// FEATURE: TALK DURATION ESTIMATOR'));
-  n.run('goTo(0); sendNotesUpdate()');
-  assert.equal(messages[0].slideNum,0);
-  assert.equal(messages[0].title,'Slide 0');
-  assert.equal(messages[0].total,n.slides.length-1);
+  assert.equal(n.run('getSlideTitle(0)'),'Slide 0');
 });
 
 test('a video finishes on its own ended state across repeated entries', () => {

@@ -35,7 +35,9 @@ animation; the next press moves on. `?beats=skip` turns this off.
 
 | Key | Effect |
 |-----|--------|
-| `N` | Open/close Presenter Popup (second window with notes + timer) |
+| `N` | Open (or focus) the presenter window |
+| in that window: `/` or `G` | Private slide picker; the navigation and blackout keys work there too |
+| in that window: `+` / `-`, `↑` / `↓` | Notes size, scroll notes |
 | `Shift + N` | Toggle inline notes drawer |
 | `Shift + P` | Toggle split presenter view (deck top 58%, notes bottom 42%) |
 
