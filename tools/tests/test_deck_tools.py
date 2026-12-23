@@ -55,13 +55,13 @@ class DeckTools(unittest.TestCase):
 
     def cli(self, tool, *args):
         return subprocess.run([sys.executable, TOOLS / (tool + ".py"), *args],
-                              capture_output=True, text=True, timeout=10)
+                              capture_output=True, text=True, timeout=10, encoding="utf-8")
 
     def test_literal_reader(self):
         literal = r"""  const SECTIONS = [ // ] ignored
           {year:'2026', /* [ */ lesson: {title: 'A\'s \uD83C\uDF08', tagline:`two
 lines`}, cases:[{bullets:["x]}", "a\\b",],props:{count:2.5e2,ok:true,other:null}}]},];"""
-        self.deck.write_text(literal)
+        self.deck.write_text(literal, encoding="utf-8")
         ch, = deck_data.extract_sections(self.deck)
         self.assertEqual(ch['lesson'], {'title': "A's 🌈", 'tagline': 'two\nlines'})
         self.assertEqual(ch['cases'][0], {'bullets':['x]}','a\\b'], 'props':{'count':250,'ok':True,'other':None}})
@@ -71,17 +71,17 @@ lines`}, cases:[{bullets:["x]}", "a\\b",],props:{count:2.5e2,ok:true,other:null}
         for value in ("[Math.max(1,2)]", "[{a:1}", "[{a:'missing}]", "[{a:`${1}`}]", "[null]",
                       "[{cases:'two'}]", "[{lesson:[]}]", "[{cases:[{title:2}]}]", "[{cases:[{bullets:'one'}]}]"):
             with self.subTest(value=value):
-                self.deck.write_text("const SECTIONS = " + value)
+                self.deck.write_text("const SECTIONS = " + value, encoding="utf-8")
                 run = self.cli("lint_deck", "--html", self.deck)
                 self.assertNotEqual(run.returncode, 0)
                 self.assertNotIn("Traceback", run.stderr)
 
     def test_outline_shapes_and_module_supplied_title(self):
-        self.deck.write_text("const SECTIONS = [{cases:[{use:'topic/sample'}]}];")
+        self.deck.write_text("const SECTIONS = [{cases:[{use:'topic/sample'}]}];", encoding="utf-8")
         result = self.cli("lint_deck","--html",self.deck,"--json")
         self.assertEqual(json.loads(result.stdout)['totals']['error'],0)
         for definition in ("AGENDA = [1]", "AGENDA = {why:[]}", "TAKEAWAYS = {points:'abc'}"):
-            self.deck.write_text("const SECTIONS = [];\nconst "+definition+";")
+            self.deck.write_text("const SECTIONS = [];\nconst "+definition+";", encoding="utf-8")
             result = self.cli("lint_deck","--html",self.deck)
             self.assertNotEqual(result.returncode,0)
             self.assertNotIn('Traceback',result.stderr)
@@ -93,14 +93,14 @@ lines`}, cases:[{bullets:["x]}", "a\\b",],props:{count:2.5e2,ok:true,other:null}
                 img = case.get('img', '')
                 if img and not img.startswith(('IFRAME:', 'MEDIA_CYCLER', 'http:', 'https:')):
                     self.assertTrue((ROOT / img).is_file(), img)
-        for tag, attrs in Tags((ROOT / 'index.html').read_text()).tags:
+        for tag, attrs in Tags((ROOT / 'index.html').read_text(encoding="utf-8")).tags:
             ref = attrs.get('src') if tag == 'script' else attrs.get('href') if tag == 'link' else None
             if ref and not re.match(r'^([a-z]+:|//)', ref):
                 self.assertTrue((ROOT / ref).is_file(), ref)
         run = self.cli("slide", "check", ROOT)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         for frame in (ROOT / 'slides/core').glob('*/*.html'):
-            for tag, attrs in Tags(frame.read_text()).tags:
+            for tag, attrs in Tags(frame.read_text(encoding="utf-8")).tags:
                 if tag == 'script' and attrs.get('src'):
                     self.assertTrue((frame.parent / attrs['src']).is_file(), frame)
 
@@ -114,13 +114,13 @@ lines`}, cases:[{bullets:["x]}", "a\\b",],props:{count:2.5e2,ok:true,other:null}
     def test_kb_import_bullets_notes_and_escaping(self):
         slides = self.root / 'slides'
         slides.mkdir()
-        (slides/'one.md').write_text("---\nspeaker: Alex\n---\n# Intro\n\n## Speaker Notes\nOpening notes")
-        (slides/'two.md').write_text("# Case\n\n- One\n- Two\n\n## Speaker Notes\n</ScRiPt>")
+        (slides/'one.md').write_text("---\nspeaker: Alex\n---\n# Intro\n\n## Speaker Notes\nOpening notes", encoding="utf-8")
+        (slides/'two.md').write_text("# Case\n\n- One\n- Two\n\n## Speaker Notes\n</ScRiPt>", encoding="utf-8")
         title = r"Design `v1` ${cost} & C:\work"
-        (self.root/'SECTIONS.json').write_text(json.dumps({'title': title, 'sections':[{'slides':['one','two']}]}))
+        (self.root/'SECTIONS.json').write_text(json.dumps({'title': title, 'sections':[{'slides':['one','two']}]}), encoding="utf-8")
         run = self.cli('import_kb_deck', self.root, '--out', self.deck)
         self.assertEqual(run.returncode, 0, run.stderr)
-        source = self.deck.read_text()
+        source = self.deck.read_text(encoding="utf-8")
         ch, = deck_data.extract_sections(self.deck)
         self.assertEqual(ch['lesson']['notes'], 'Opening notes')
         self.assertEqual(ch['lesson']['_speaker'], 'Alex')
@@ -138,7 +138,7 @@ const document={readyState:'complete',querySelectorAll(selector){
   assert.equal(selector,'#deck .slide[data-section="0"]');return slides}};
 const setTimeout=fn=>fn();""" + shim + """
 assert.deepEqual(slides.map(s=>s.dataset.speaker),['One','Three','Two']);"""
-        run = subprocess.run(['node','-e',js],capture_output=True,text=True)
+        run = subprocess.run(['node','-e',js],capture_output=True,text=True, encoding="utf-8")
         self.assertEqual(run.returncode,0,run.stderr)
         with self.assertRaises(ValueError):
             kb.build_design_token_css({'font_body': 'invalid; value'})
@@ -150,15 +150,15 @@ assert.deepEqual(slides.map(s=>s.dataset.speaker),['One','Three','Two']);"""
         ch = {'year':'2026','accent':'rose','lesson':{'title':'A\nB','short':'AB'},'cases':[
             {'title':'Tools\nand cases','bullets':['One\ncontinuation\n- same bullet', 'Two'], 'notes':'Speaker'}]}
         md = self.root/'outline.md'
-        md.write_text('\n'.join(export_md.emit_chapter(ch)))
+        md.write_text('\n'.join(export_md.emit_chapter(ch)), encoding="utf-8")
         run = self.cli('import_md', md, '--out', self.deck)
         self.assertEqual(run.returncode, 0, run.stderr)
-        imported = json.loads(self.deck.read_text())
+        imported = json.loads(self.deck.read_text(encoding="utf-8"))
         self.assertEqual(imported['cases'][0]['bullets'], ch['cases'][0]['bullets'])
         self.assertEqual(imported['lesson']['title'], 'A\nB')
         self.assertEqual(imported['cases'][0]['title'], 'Tools\nand cases')
         self.assertEqual(import_md.parse('## A\n- One\n  - Two')[0]['cases'][0]['bullets'],['One','Two'])
-        md.write_text('# A\n## OK\n<!-- spatial-deck\nyear: bad\n## Missing')
+        md.write_text('# A\n## OK\n<!-- spatial-deck\nyear: bad\n## Missing', encoding="utf-8")
         self.assertEqual(self.cli('import_md', md, '--out', self.deck).returncode, 3)
 
     def test_shipped_deck_markdown_roundtrip(self):
@@ -187,11 +187,11 @@ assert.deepEqual(slides.map(s=>s.dataset.speaker),['One','Three','Two']);"""
         source, dest = self.root/'talk #2', self.root/'reports'
         source.mkdir(); dest.mkdir()
         deck = source/'index.html'
-        deck.write_text("const SECTIONS = [{cases:[{img:'media/one.png'}]}];")
+        deck.write_text("const SECTIONS = [{cases:[{img:'media/one.png'}]}];", encoding="utf-8")
         out = dest/'outline.html'
         run = self.cli('export_html','--html',deck,'--out',out)
         self.assertEqual(run.returncode,0,run.stderr)
-        tags = dict(Tags(out.read_text()).tags)
+        tags = dict(Tags(out.read_text(encoding="utf-8")).tags)
         base = urljoin(out.as_uri(),tags['base']['href'])
         self.assertEqual(urljoin(base,tags['img']['src']),(source/'media/one.png').as_uri())
 
@@ -225,7 +225,7 @@ assert.deepEqual(slides.map(s=>s.dataset.speaker),['One','Three','Two']);"""
         self.assertIsNone(brand.image_size(self.deck))
         with patch.object(brand.subprocess,'run',return_value=SimpleNamespace(stdout='git@github.com:Owner/talk.v2.git\n')):
             self.assertEqual(brand.origin_slug(), ('owner','talk.v2'))
-        self.deck.write_text('<head></head>')
+        self.deck.write_text('<head></head>', encoding="utf-8")
         with patch.object(brand,'origin_slug',return_value=('fork','spatial-deck')), patch.object(brand,'template_hashes',return_value=set()):
             self.assertTrue(brand.check(self.deck))
 
@@ -233,11 +233,11 @@ assert.deepEqual(slides.map(s=>s.dataset.speaker),['One','Three','Two']);"""
         ch = {'year':'2026','cases':[{'title':'Same','bullets':['one']},{'title':'Same','bullets':['two']}]}
         doc = self.root/'ch.json'
         merged = merge_decks.merge([(doc,[ch]),(doc,[ch])],drop_duplicates=True,prefix_year=False)
-        doc.write_text(json.dumps(merged))
+        doc.write_text(json.dumps(merged), encoding="utf-8")
         self.assertEqual(diff_decks.load(doc), [ch,{'year':'2026','cases':[]}])
         self.assertGreater(len(merged['conflicts']),0)
         self.assertEqual(diff_decks.diff_chapter(ch, ch), [])
-        doc.write_text('[{"cases": false}]')
+        doc.write_text('[{"cases": false}]', encoding="utf-8")
         for tool, args in [('merge_decks',[doc]),('diff_decks',[doc,doc])]:
             result = self.cli(tool,*args)
             self.assertEqual(result.returncode, 2)
@@ -245,7 +245,7 @@ assert.deepEqual(slides.map(s=>s.dataset.speaker),['One','Three','Two']);"""
         self.assertEqual(self.cli('merge_decks',doc,'--threshold','nan').returncode,2)
 
     def test_numeric_year_from_authoring_schema(self):
-        self.deck.write_text("const SECTIONS = [{year:2024, cases:[{title:'One'}]}];")
+        self.deck.write_text("const SECTIONS = [{year:2024, cases:[{title:'One'}]}];", encoding="utf-8")
         for tool in ('lint_deck','export_html','export_md','estimate_timing'):
             result = self.cli(tool,'--html',self.deck)
             self.assertEqual(result.returncode,0,result.stderr)
@@ -266,7 +266,7 @@ assert.deepEqual(slides.map(s=>s.dataset.speaker),['One','Three','Two']);"""
         (self.root/'image.png').write_bytes((ROOT/'social.png').read_bytes())
         ch = {'year':2024,'lesson':{'title':'A & B','notes':'lesson note'},
               'cases':[{'title':'x < y','img':'image.png','bullets':['a & b'],'notes':'speaker & note'}]}
-        self.deck.write_text('const SECTIONS = '+json.dumps([ch])+';')
+        self.deck.write_text('const SECTIONS = '+json.dumps([ch])+';', encoding="utf-8")
         out = self.root/'slides.pptx'
         run = self.cli('export_pptx','--html',self.deck,'--out',out,'--no-report')
         self.assertEqual(run.returncode,0,run.stderr)
@@ -300,13 +300,13 @@ class SlideModules(unittest.TestCase):
         self.src, self.dst = self.root/'source', self.root/'destination'
         self.src.mkdir()
         self.dst.mkdir()
-        (self.dst/'index.html').write_text(f'SD.defineSlide\n{slide.A}\n{slide.B}')
+        (self.dst/'index.html').write_text(f'SD.defineSlide\n{slide.A}\n{slide.B}', encoding="utf-8")
         self.mod = self.src/'slides/topic/sample'
         self.mod.mkdir(parents=True)
         self.args = argparse.Namespace(id='topic/sample', deck=str(self.src), into=str(self.dst), force=False, dirty=False)
 
     def define(self, fields=''):
-        (self.mod/'slide.js').write_text("SD.defineSlide({id:'topic/sample',steps:0,"+fields+"});")
+        (self.mod/'slide.js').write_text("SD.defineSlide({id:'topic/sample',steps:0,"+fields+"});", encoding="utf-8")
 
     def pull(self):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -316,12 +316,12 @@ class SlideModules(unittest.TestCase):
         self.define("shared:['kit/tool.js']")
         kit = self.src/'slides/kit/tool.js'
         kit.parent.mkdir()
-        kit.write_text('fixture')
+        kit.write_text('fixture', encoding="utf-8")
         self.assertEqual(self.pull(),0)
         dst_kit = self.dst/'slides/kit/tool.js'
         dst_kit.unlink()
         self.assertEqual(self.pull(),0)
-        self.assertEqual(dst_kit.read_text(),'fixture')
+        self.assertEqual(dst_kit.read_text(encoding="utf-8"),'fixture')
         original = (self.dst/'slides/topic/sample/slide.js').read_bytes()
         self.args.force = True
         for fields in ("assets:['missing']", "frame:'missing.html'", "shared:['kit/missing']",
@@ -342,7 +342,7 @@ class SlideModules(unittest.TestCase):
         registry = (self.dst/'index.html').read_bytes()
         self.define("shared:['kit/new.js']")
         support = self.src/'slides/kit/new.js'
-        support.parent.mkdir(); support.write_text('fixture')
+        support.parent.mkdir(); support.write_text('fixture', encoding="utf-8")
         self.args.force = True
         rename = Path.rename
         def fail_on_support(path, target):
@@ -358,7 +358,7 @@ class SlideModules(unittest.TestCase):
     def test_registry_markers_must_be_ordered_before_install(self):
         self.define()
         index = self.dst/'index.html'
-        index.write_text(f'SD.defineSlide {slide.B} {slide.A}')
+        index.write_text(f'SD.defineSlide {slide.B} {slide.A}', encoding="utf-8")
         with self.assertRaisesRegex(ValueError,'ordered'):
             self.pull()
         self.assertFalse((self.dst/'slides/topic/sample').exists())
@@ -380,9 +380,9 @@ class SlideModules(unittest.TestCase):
 
     def test_metadata_reports_duplicate_definitions_and_isolates_logging(self):
         module = self.mod/'slide.js'
-        module.write_text("console.log('author note'); SD.defineSlide({id:'topic/sample', props:{n:2},steps(p){return p.n}})")
+        module.write_text("console.log('author note'); SD.defineSlide({id:'topic/sample', props:{n:2},steps(p){return p.n}})", encoding="utf-8")
         self.assertEqual(slide.node_meta([module])[0]['steps'],2)
-        module.write_text(module.read_text()+"; SD.defineSlide({id:'topic/other'});")
+        module.write_text(module.read_text(encoding="utf-8")+"; SD.defineSlide({id:'topic/other'});", encoding="utf-8")
         self.assertIn('error',slide.node_meta([module])[0])
 
     def test_invalid_importmap_does_not_satisfy_dependencies(self):
@@ -391,7 +391,7 @@ class SlideModules(unittest.TestCase):
             self.assertFalse(slide.mapped('three',slide.importmap_of(markup)))
 
     def test_module_list_failure_both_output_formats(self):
-        (self.mod/'slide.js').write_text('// missing definition')
+        (self.mod/'slide.js').write_text('// missing definition', encoding="utf-8")
         for as_json in (True,False):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(slide.cmd_list(argparse.Namespace(deck=str(self.src), json=as_json)),1)

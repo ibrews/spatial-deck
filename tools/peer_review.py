@@ -137,7 +137,7 @@ def merge_vote(reviews: list[list[dict]]) -> dict:
 def load(path: Path) -> list[dict]:
     if path.suffix == ".html":
         return extract_sections(path)
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     if isinstance(data, list):
         return data
     if isinstance(data, dict) and "cases" in data:
@@ -214,4 +214,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # Windows pipes default to cp1252, which cannot print the symbols used here.
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())

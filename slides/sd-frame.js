@@ -40,7 +40,9 @@
   addEventListener('message',function(e){
     var d=e.data;if(!d||d.sd!==MSG||!cfg||e.source!==window.parent)return;
     var instant=!!d.instant||rm;
-    if(d.type==='enter'){if(instant){setStep(0,true);seek(cfg.duration);}else play();}
+    if(d.type==='enter'){if(instant){setStep(0,true);seek(cfg.duration);
+      // an instant jump in a live talk (a press that completed this beat): endless idle loops keep moving
+      if(d.live&&!rm)anims().forEach(function(a){var t=a.effect&&a.effect.getComputedTiming&&a.effect.getComputedTiming();if(t&&t.endTime===Infinity)a.play();});}else play();}
     else if(d.type==='step')setStep(d.n|0,instant);
     else if(d.type==='leave'){if(cfg.onLeave)cfg.onLeave();finalFrame();}
     else if(d.type==='seek')seek(+d.t||0);

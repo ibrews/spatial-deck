@@ -199,7 +199,7 @@ def main() -> int:
 
     text = "\n".join(out_lines).rstrip() + "\n"
     if args.out:
-        args.out.write_text(text)
+        args.out.write_text(text, encoding="utf-8")
         print(f"[done] Wrote {args.out}", file=sys.stderr)
     else:
         sys.stdout.write(text)
@@ -214,4 +214,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # Windows pipes default to cp1252, which cannot print the symbols used here.
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())
