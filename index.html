@@ -1674,11 +1674,14 @@ const sdQR=(function(){
     flip(best);format(best);return m;
   }
   // Four quiet modules all round (the standard's minimum): scanners need it when the card behind is dark.
-  function qr(text){const m=matrix(String(text)),n=m.length;let d='';m.forEach((row,y)=>row.forEach((c,x)=>{if(c)d+='M'+(x+4)+' '+(y+4)+'h1v1h-1z';}));
+  function draw(text){const m=matrix(String(text)),n=m.length;let d='';m.forEach((row,y)=>row.forEach((c,x)=>{if(c)d+='M'+(x+4)+' '+(y+4)+'h1v1h-1z';}));
     return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+(n+8)+' '+(n+8)+'" width="400" height="400" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h'+(n+8)+'v'+(n+8)+'H0z"/><path d="'+d+'"/></svg>');}
+  // A slide calls this while the deck is being built, so it must not throw: one over-long link would leave a talk with no slides.
+  function qr(text){try{return draw(text);}catch(e){console.error(e.message);
+    return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400"><path fill="#fff" d="M0 0h400v400H0z"/><text x="200" y="190" text-anchor="middle" font-family="sans-serif" font-size="34" fill="#b00020">Link too long<tspan x="200" dy="44">for a QR code</tspan></text></svg>');}}
   qr.matrix=matrix;
   // Slides written against api.qrserver.com (hand-made HTML, older decks) get the same code, drawn here.
-  qr.localize=root=>root.querySelectorAll('img[src*="api.qrserver.com"]').forEach(im=>{try{const d=new URL(im.src).searchParams.get('data');if(d)im.src=qr(d);}catch(e){/* leave it */}});
+  qr.localize=root=>root.querySelectorAll('img[src*="api.qrserver.com"]').forEach(im=>{try{const d=new URL(im.src).searchParams.get('data');if(d)im.src=draw(d);}catch(e){/* leave it */}});
   return qr;
 })();
 
