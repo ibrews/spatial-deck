@@ -6,7 +6,7 @@ Spatial Deck has a full suite of presenter-facing tools: a floating popup with n
 
 ## Presentation Mode
 
-Press `H` to hide all UI chrome for a clean audience-facing view. Press `H` again to bring it back. This is the key you press right before going up to the podium.
+The deck opens this way: no UI chrome, a clean audience-facing view. `H` brings the chrome back and hides it again; with `?edit` it starts visible.
 
 ---
 
@@ -21,7 +21,7 @@ What the deck does so a live talk survives the usual accidents:
 | One click too many inside a multi-step slide | `←` undoes the last step. Hand-written `slideSteps` need a `reset()` for this; without one `←` goes to the previous slide as before. |
 | Clicker's blank button (`B` or `.`) | Black screen, videos on the slide pause. The next press only restores the slide. `W` or `,` is white. |
 | Clicker's play button (`F5`) | Ignored while the talk clock runs. `Cmd/Ctrl+R` still reloads. |
-| Page reload | Same slide, same step, clock still running. |
+| Page reload | Same slide, same step, clock still running. A screen you blacked out stays black until the next press. |
 | Browser crash or closed tab | The next open offers "Resume at slide 12 · 23:10" for 20 seconds. Nothing happens unless you click it; starting to present dismisses it. Offered for 30 minutes after the talk's last sign of life. |
 | Laptop dims mid-talk | The deck holds a screen wake lock while the clock runs (needs `https://`, `localhost` or `file://`). |
 | Mouse cursor parked on the slide | Hidden after 2.5 seconds without movement. |

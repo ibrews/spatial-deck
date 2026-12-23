@@ -2053,10 +2053,11 @@ deck.appendChild(bon);allSlides.push(bon);
   async function init(){
     if(running)return;
     let THREE;try{THREE=await import('three');}catch(e){console.warn('3D monocle skipped: Three.js did not load (no internet?).');return;}
+    if(running||!bon.classList.contains('active'))return;  // left, or came back, while it was loading
+    try{renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});}catch(e){console.warn('3D monocle skipped: this browser has no WebGL.');return;}
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(40,1,0.1,100);
     camera.position.set(0,0,8);
-    renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
     renderer.setSize(600,600);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
     // Lights
@@ -4040,6 +4041,8 @@ function setBlank(mode){mode=mode==='black'||mode==='white'?mode:'';if(mode===(w
   if(mode&&!was){_blankVids=[...sl.querySelectorAll('video')].filter(v=>!v.paused&&!v.ended);_blankVids.forEach(v=>v.pause());}
   else if(!mode){_blankVids.forEach(v=>{if(v.closest('.slide.active'))v.play().catch(()=>{});});_blankVids=[];}
   stageChanged();}
+// A video that starts behind the curtain (autoplay after a reload) waits for the slide.
+document.addEventListener('play',e=>{const v=e.target;if(!window._sdBlank||v.tagName!=='VIDEO'||!v.closest('.slide.active'))return;v.pause();if(!_blankVids.includes(v))_blankVids.push(v);},true);
 function toggleBlank(mode){setBlank(window._sdBlank===mode?'':mode);}
 const _NAV_KEYS=['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','PageDown','PageUp','Enter','Escape','Backspace','Home','End'];
 let _unblankedAt=-1e9;
@@ -4069,7 +4072,7 @@ let _lastLive='',_ownLive=false;  // _ownLive: the saved talk is this tab's, so 
 // Which slides this deck has, and which cuts each is in, as one number.
 function _deckSig(){if(_deckSig.v===undefined)_deckSig.v=[...slideKeys().map((k,i)=>k+'|'+_cuts.filter(c=>_slideIn(i,c.id)).map(c=>c.id)).join('\n')].reduce((h,c)=>(h*31+c.codePointAt(0))|0,7);return _deckSig.v;}
 function _saveLive(){if(!_stageMode||!window._sdBooted)return;
-  const st=stageState(),d={v:1,slide:st.slide,step:st.step,start:_talkStartTime,pausedAt:_talkPausedAt,from:_talkFrom,slideEl:_slideEl,slideAt:_slideAt,cut:_cut,cutMin:_cutMin,sig:_deckSig(),hid:allSlides.reduce((a,s,i)=>{if(s.dataset.hidden==='1')a.push(s.dataset.cut==='1'?-i:i);return a;},[]),run:_run&&{id:_run.id,el:_run.el,at:_run.at},ts:Date.now()};
+  const st=stageState(),d={v:1,slide:st.slide,step:st.step,blank:st.blank,start:_talkStartTime,pausedAt:_talkPausedAt,from:_talkFrom,slideEl:_slideEl,slideAt:_slideAt,cut:_cut,cutMin:_cutMin,sig:_deckSig(),hid:allSlides.reduce((a,s,i)=>{if(s.dataset.hidden==='1')a.push(s.dataset.cut==='1'?-i:i);return a;},[]),run:_run&&{id:_run.id,el:_run.el,at:_run.at},ts:Date.now()};
   const j=JSON.stringify(d);_lastLive=j;
   try{sessionStorage.setItem(_liveKey,j);if(_talkStartTime)localStorage.setItem(_liveKey,j);else if(_ownLive)localStorage.removeItem(_liveKey);_ownLive=!!_talkStartTime;}catch(e){}}
 function _readLive(store){try{const d=JSON.parse(store.getItem(_liveKey)||'null');return d&&d.v===1&&Number.isInteger(d.slide)&&d.slide>0&&d.slide<total?d:null;}catch(e){return null;}}
@@ -4093,7 +4096,7 @@ function bootResume(){
   if(!_stageMode){window._sdBooted=true;return;}
   let nav='';try{nav=performance.getEntriesByType('navigation')[0].type;}catch(e){}
   const age=d=>Date.now()-d.ts,same=nav==='reload'?_readLive(sessionStorage):null,crash=_readLive(localStorage);
-  if(same&&age(same)<LIVE_RELOAD_MAX&&(current===same.slide||!location.hash))_applyLive(same);
+  if(same&&age(same)<LIVE_RELOAD_MAX&&(current===same.slide||!location.hash)){_applyLive(same);if(same.blank)setBlank(same.blank);}  // a screen you blacked out stays black; after a crash, Resume shows the slide
   if(crash&&crash.start&&age(crash)<LIVE_OFFER_MAX&&!(current===1&&crash.slide===1)&&!(same&&same.start))_offerResume(crash);
   window._sdBooted=true;
   setInterval(()=>{if(_talkStartTime&&!_talkPausedAt)_saveLive();},5000);

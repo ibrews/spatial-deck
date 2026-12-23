@@ -103,3 +103,14 @@ test('with Three.js out of reach the bonus slide still shows, without an error',
   for (let i = 0; i < 50 && !said.some((t) => t.includes('Three.js did not load')); i++) await page.waitForTimeout(100);
   assert.ok(said.some((t) => t.includes('Three.js did not load'))); assert.deepEqual(page.errors, []); await context.close();
 });
+
+test('the 3D monocle does not start on a slide you already left, and a browser without WebGL gets the slide', async () => {
+  const { context, page } = await deckPage(browser); const said = []; page.on('console', (m) => said.push(m.text())); let asked = 0;
+  await context.route('https://cdn.jsdelivr.net/**', async (r) => { asked++; await new Promise((ok) => setTimeout(ok, 600));
+    await r.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'text/javascript', body: 'export class WebGLRenderer{constructor(){window.made=(window.made||0)+1;throw new Error("no WebGL");}}' }); });
+  await page.goto(server.url); const bonus = await page.evaluate(() => { const i = allSlides.findIndex((s, k) => getSlideTitle(k).includes('Best XR Project')); goTo(i); return i; });
+  while (!asked) await page.waitForTimeout(50);
+  await page.evaluate(() => goTo(1)); await page.waitForTimeout(1200); assert.equal(await page.evaluate(() => window.made), undefined);
+  await page.evaluate((i) => goTo(i), bonus); await page.waitForTimeout(1200); assert.equal(await page.evaluate(() => window.made), 1);
+  assert.ok(said.some((t) => t.includes('no WebGL'))); assert.deepEqual(page.errors, []); await context.close();
+});

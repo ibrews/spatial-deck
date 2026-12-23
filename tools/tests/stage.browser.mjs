@@ -108,6 +108,27 @@ test('a reload in the same instant as a press loses neither the slide nor the cl
   assert.equal(saved, 3); await context.close();
 });
 
+test('a reload keeps a blacked-out screen black, and the next press lifts it; a resumed crash shows the slide', async () => {
+  const { page, context } = await deckPage(b);
+  await page.goto(srv.url); await page.keyboard.press('b'); await page.waitForTimeout(100);  // before the talk has started
+  await page.reload(); await page.waitForTimeout(300); assert.equal(await blank(page), 'black');
+  await page.keyboard.press('PageDown'); assert.equal(await blank(page), ''); assert.equal(await at(page), '1.0');
+  await page.reload(); await page.waitForTimeout(300); assert.equal(await blank(page), '', 'a lifted curtain stays lifted');
+  await page.evaluate(() => { goTo(2); goTo(9); }); await page.keyboard.press('w'); await page.waitForTimeout(100);
+  await page.reload(); await page.waitForTimeout(300); assert.equal(await blank(page), 'white'); assert.equal(await at(page), '9.0');
+  await page.close(); const p2 = await context.newPage(); await p2.goto(srv.url); await p2.click('#sd-resume .yes');
+  assert.equal(await at(p2), '9.0'); assert.equal(await blank(p2), '');
+  assert.deepEqual(page.errors, []); await context.close();
+});
+
+test('a video that starts behind the curtain waits for the slide', async () => {
+  const { page, context } = await deckPage(b);
+  await page.goto(srv.url + '#5'); await page.waitForTimeout(300); await page.keyboard.press('b');
+  await page.evaluate(async () => { const v = document.createElement('video'); v.muted = true; v.srcObject = document.createElement('canvas').captureStream(5); allSlides[current].appendChild(v); window.v = v; v.play().catch(() => {}); });
+  await page.waitForTimeout(200); assert.equal(await page.evaluate(() => v.paused), true);
+  await page.keyboard.press('PageDown'); await page.waitForTimeout(200); assert.equal(await page.evaluate(() => v.paused), false); await context.close();
+});
+
 test('after a crash the next open offers the talk back, and only a click takes it', async () => {
   const { page, context } = await deckPage(b);
   await page.goto(srv.url); await page.keyboard.press('ArrowRight'); await page.evaluate(() => { goTo(9); _talkStartTime -= 600e3; stageChanged(); }); await page.waitForTimeout(150);
