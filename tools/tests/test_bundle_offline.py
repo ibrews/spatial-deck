@@ -45,12 +45,12 @@ class Bundle(unittest.TestCase):
         (self.deck / "images").mkdir(parents=True)
         (self.deck / "images/b.png").write_bytes(PNG)
         (self.deck / "slides").mkdir()
-        (self.deck / "slides/look.js").write_text('ln.href="https://fonts.googleapis.com/css2?family=F&display=swap";')
+        (self.deck / "slides/look.js").write_text('ln.href="https://fonts.googleapis.com/css2?family=F&display=swap";', encoding="utf-8")
         (self.deck / "tools").mkdir()
         (self.deck / "drafts").mkdir()
-        (self.deck / "drafts/private.txt").write_text("x")
-        (self.deck / "notes-config.json").write_text('{"key":"secret"}')
-        (self.deck / "index.html").write_text(DECK)
+        (self.deck / "drafts/private.txt").write_text("x", encoding="utf-8")
+        (self.deck / "notes-config.json").write_text('{"key":"secret"}', encoding="utf-8")
+        (self.deck / "index.html").write_text(DECK, encoding="utf-8")
         self.net = {
             "https://fonts.googleapis.com/css2?family=F&display=swap": ((FACE.format(n="latin", r="U+0000-00FF") + FACE.format(n="cyrillic", r="U+0400-045F")).encode(), "text/css"),
             "https://fonts.gstatic.com/latin.woff2": (b"wOF2", "font/woff2"),
@@ -81,23 +81,23 @@ class Bundle(unittest.TestCase):
         out = self.tmp / "out"
         rc, log = self.run_tool("--html", self.deck / "index.html", "--out", out, "--no-check")
         self.assertEqual(rc, 0, log)
-        s = (out / "index.html").read_text()
+        s = (out / "index.html").read_text(encoding="utf-8")
         self.assertNotRegex(s, r"https://(?:fonts|img|cdn)")
         imports = json.loads(s.split('<script type="importmap">')[1].split("</script>")[0])["imports"]
         self.assertEqual(sorted(imports), ["three", "three/addons/loaders/L.js", "three/addons/utils/U.js"])
         self.assertTrue(all(v.startswith("data:text/javascript") for v in imports.values()))
         self.assertIn("three/addons/utils/U.js", bo.unquote(imports["three/addons/loaders/L.js"]))
-        css = next((out / "offline/fonts").glob("*.css")).read_text()
+        css = next((out / "offline/fonts").glob("*.css")).read_text(encoding="utf-8")
         self.assertIn("latin", css)
         self.assertNotIn("cyrillic", css)
-        self.assertIn("document.currentScript", (out / "slides/look.js").read_text())
+        self.assertIn("document.currentScript", (out / "slides/look.js").read_text(encoding="utf-8"))
         self.assertEqual(sorted(p.name for p in out.iterdir()), ["images", "index.html", "offline", "slides"])
         self.assertIn("drafts", log)
 
     def test_a_folder_it_did_not_make_is_left_alone(self):
         out = self.tmp / "mine"
         out.mkdir()
-        (out / "keep.txt").write_text("x")
+        (out / "keep.txt").write_text("x", encoding="utf-8")
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             self.run_tool("--html", self.deck / "index.html", "--out", out, "--no-check")
         self.assertTrue((out / "keep.txt").exists())
