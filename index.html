@@ -2095,13 +2095,14 @@ function setTransition(slide,name){
   slide.style.animation=name?name+' .4s ease forwards':'';
   if(name)transitionTimers.set(slide,setTimeout(()=>{slide.style.animation='';transitionTimers.delete(slide);},450));
 }
-function goTo(n,fwd){if(!Number.isInteger(n)||n<0||n>=total||n===current)return;window._killAllSfx();const dir=fwd!==undefined?fwd:n>current;direction=dir?1:-1;if(window._verticalMode){const prev=allSlides[current];if(prev)prev.classList.remove('active');current=n;_primeSlideMedia(n);const next=allSlides[current];next.classList.add('active');try{next.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){next.scrollIntoView();}updateHUD();updateHash();if(typeof gridEnsureSlide==='function')gridEnsureSlide();if(window.kfOnSlideEnter)window.kfOnSlideEnter();return;}const trans=(window._sdCfg||JSON.parse(localStorage.getItem('sd-cfg')||'{}')).transition||'slide';const prev=allSlides[current];prev.classList.remove('active');if(trans==='none'){setTransition(prev,'');}else{let exitAnim;if(trans==='fade')exitAnim='fadeOut';else if(trans==='zoom')exitAnim=dir?'zoomOutFwd':'zoomOutBwd';else exitAnim=dir?'slideOutFwd':'slideOutBwd';setTransition(prev,exitAnim);}current=n;_primeSlideMedia(n);const next=allSlides[current];next.classList.add('active');if(trans==='none'){setTransition(next,'');}else{let enterAnim;if(trans==='fade')enterAnim='fadeIn';else if(trans==='zoom')enterAnim=dir?'zoomInFwd':'zoomInBwd';else enterAnim=dir?'slideInFwd':'slideInBwd';setTransition(next,enterAnim);}updateHUD();updateHash();playWhoosh();if(typeof gridEnsureSlide==='function')gridEnsureSlide();if(window.kfOnSlideEnter)window.kfOnSlideEnter();}
+function goTo(n,fwd){if(!Number.isInteger(n)||n<0||n>=total||n===current)return;window._killAllSfx();{const f=document.activeElement;if(f&&allSlides[current].contains(f))f.blur();}/* a field or frame focused on the slide you leave would go on swallowing every key */const dir=fwd!==undefined?fwd:n>current;direction=dir?1:-1;if(window._verticalMode){const prev=allSlides[current];if(prev)prev.classList.remove('active');current=n;_primeSlideMedia(n);const next=allSlides[current];next.classList.add('active');try{next.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){next.scrollIntoView();}updateHUD();updateHash();if(typeof gridEnsureSlide==='function')gridEnsureSlide();if(window.kfOnSlideEnter)window.kfOnSlideEnter();return;}const trans=(window._sdCfg||JSON.parse(localStorage.getItem('sd-cfg')||'{}')).transition||'slide';const prev=allSlides[current];prev.classList.remove('active');if(trans==='none'){setTransition(prev,'');}else{let exitAnim;if(trans==='fade')exitAnim='fadeOut';else if(trans==='zoom')exitAnim=dir?'zoomOutFwd':'zoomOutBwd';else exitAnim=dir?'slideOutFwd':'slideOutBwd';setTransition(prev,exitAnim);}current=n;_primeSlideMedia(n);const next=allSlides[current];next.classList.add('active');if(trans==='none'){setTransition(next,'');}else{let enterAnim;if(trans==='fade')enterAnim='fadeIn';else if(trans==='zoom')enterAnim=dir?'zoomInFwd':'zoomInBwd';else enterAnim=dir?'slideInFwd':'slideInBwd';setTransition(next,enterAnim);}updateHUD();updateHash();playWhoosh();if(typeof gridEnsureSlide==='function')gridEnsureSlide();if(window.kfOnSlideEnter)window.kfOnSlideEnter();}
 // The deck holds at both ends: one click too many after the last slide must not throw the cover back on the screen.
 // ?loop (kiosk) wraps, and so does autoplay.
 function _hold(d){window._sdHeld=d;if(typeof annoToast==='function'&&!document.body.classList.contains('presentation-mode'))annoToast(d>0?'Last slide':'First slide');if(typeof stageChanged==='function')stageChanged();}
 function goNext(){const n=nextVisible(current,1);if(n<=current&&!window._loopDeck)return _hold(1);goTo(n,true);}
 function goPrev(){const n=nextVisible(current,-1);if(n>=current&&!window._loopDeck)return _hold(-1);goTo(n,false);}
-function advanceStep(){const ss=slideSteps.get(allSlides[current]);if(ss&&ss.current<ss.steps.length){ss.steps[ss.current]();ss.current++;updateStepIndicator();if(typeof stageChanged==='function')stageChanged();return true;}return false;}
+// A step that throws still counts as taken: otherwise every later press retries it and the deck is stuck on this slide.
+function advanceStep(){const ss=slideSteps.get(allSlides[current]);if(ss&&ss.current<ss.steps.length){try{ss.steps[ss.current]();}catch(e){console.error('Step '+(ss.current+1)+' on slide '+current+' threw',e);}ss.current++;updateStepIndicator();if(typeof stageChanged==='function')stageChanged();return true;}return false;}
 // Put the active slide on step k without replaying its motion (resume after a reload, step back). A module can always do
 // it; hand-written steps need a reset() to go backward.
 function showStep(k){const sl=allSlides[current],ss=slideSteps.get(sl);if(!ss)return false;k=Math.max(0,Math.min(ss.steps.length,k|0));
@@ -3802,32 +3803,35 @@ function setBlank(mode){mode=mode==='black'||mode==='white'?mode:'';if(mode===(w
   else if(!mode){_blankVids.forEach(v=>{if(v.closest('.slide.active'))v.play().catch(()=>{});});_blankVids=[];}
   stageChanged();}
 function toggleBlank(mode){setBlank(window._sdBlank===mode?'':mode);}
-const _NAV_KEYS=['ArrowRight','ArrowLeft','PageDown','PageUp',' ','Enter','Escape','Backspace'];
+const _NAV_KEYS=['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','PageDown','PageUp','Enter','Escape','Backspace','Home','End'];
+let _unblankedAt=-1e9;
 document.addEventListener('keydown',e=>{
   if(!_stageMode||e.target.closest('input,textarea,select,[contenteditable]')||window._moveMode||document.body.classList.contains('annotate-mode'))return;
   const plain=!e.metaKey&&!e.ctrlKey&&!e.altKey;
   // F5 and Shift+F5 are what a clicker's play button sends. During a talk they would reload the deck on the projector;
   // Ctrl/Cmd+R still reloads.
   if(e.key==='F5'&&plain&&_talkStartTime&&!_talkPausedAt){e.preventDefault();e.stopImmediatePropagation();return;}
-  if(!plain)return;
   // The first press after a blackout only brings the slide back; it never advances behind the curtain.
-  if(window._sdBlank&&_NAV_KEYS.includes(e.key)){e.preventDefault();e.stopImmediatePropagation();setBlank('');return;}
+  // Nor may anything open there: '/' sits next to '.', and a search field you cannot see would swallow every key.
+  if(window._sdBlank&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='f'){e.preventDefault();e.stopImmediatePropagation();setBlank('');return;}
+  if(!plain)return;
+  if(window._sdBlank&&(_NAV_KEYS.includes(e.key)||(e.key.length===1&&!/[bwfn.,]/i.test(e.key)))){e.preventDefault();e.stopImmediatePropagation();setBlank('');return;}
   if(e.repeat)return;
   if(e.key==='b'||e.key==='B'||e.key==='.'){e.preventDefault();e.stopImmediatePropagation();toggleBlank('black');}
   else if(e.key==='w'||e.key==='W'||e.key===','){e.preventDefault();e.stopImmediatePropagation();toggleBlank('white');}
   else if(e.key==='f'||e.key==='F'){e.preventDefault();toggleFullscreen();}
 },true);
-['touchend','click','dblclick'].forEach(t=>document.addEventListener(t,e=>{if(!window._sdBlank)return;e.preventDefault();e.stopImmediatePropagation();setBlank('');},{capture:true,passive:false}));
+['touchend','click','dblclick'].forEach(t=>document.addEventListener(t,e=>{if(!window._sdBlank&&!(t==='dblclick'&&performance.now()-_unblankedAt<700))return;e.preventDefault();e.stopImmediatePropagation();setBlank('');_unblankedAt=performance.now();},{capture:true,passive:false}));  // the first click of a double-click lifts the curtain; its second half must not advance
 function toggleFullscreen(){const d=document,el=d.documentElement;if(d.fullscreenElement){d.exitFullscreen().catch(()=>{});return;}
   if(el.requestFullscreen)el.requestFullscreen({navigationUI:'hide'}).catch(()=>{});}
 // ── Resume: slide, step and clock survive a reload; after a crash or a closed tab the deck offers them back ──
 const _liveKey='sd-live:'+location.pathname;
 const LIVE_RELOAD_MAX=6*3600e3,LIVE_OFFER_MAX=30*60e3;
-let _lastLive='';
+let _lastLive='',_ownLive=false;  // _ownLive: the saved talk is this tab's, so this tab may clear it. A fresh tab must leave a crashed talk alone
 function _saveLive(){if(!_stageMode||!window._sdBooted)return;
   const st=stageState(),d={v:1,slide:st.slide,step:st.step,start:_talkStartTime,pausedAt:_talkPausedAt,from:_talkFrom,slideEl:_slideEl,slideAt:_slideAt,ts:Date.now()};
   const j=JSON.stringify(d);_lastLive=j;
-  try{sessionStorage.setItem(_liveKey,j);if(_talkStartTime)localStorage.setItem(_liveKey,j);else localStorage.removeItem(_liveKey);}catch(e){}}
+  try{sessionStorage.setItem(_liveKey,j);if(_talkStartTime)localStorage.setItem(_liveKey,j);else if(_ownLive)localStorage.removeItem(_liveKey);_ownLive=!!_talkStartTime;}catch(e){}}
 function _readLive(store){try{const d=JSON.parse(store.getItem(_liveKey)||'null');return d&&d.v===1&&Number.isInteger(d.slide)&&d.slide>0&&d.slide<total?d:null;}catch(e){return null;}}
 function _applyLive(d){if(d.start){clearInterval(_timerInterval);_talkStartTime=d.start;_talkPausedAt=d.pausedAt||null;_talkFrom=d.from||1;_slideEl=d.slideEl||0;_slideAt=d.slideAt!=null?d.slideAt:d.slide;_firstAdvance=true;_timerInterval=_talkPausedAt?null:setInterval(updateTimers,1000);}
   goTo(d.slide);if(d.step)setTimeout(()=>{if(current===d.slide)showStep(d.step);},60);stageChanged();}
@@ -3842,7 +3846,7 @@ function bootResume(){
   let nav='';try{nav=performance.getEntriesByType('navigation')[0].type;}catch(e){}
   const age=d=>Date.now()-d.ts,same=nav==='reload'?_readLive(sessionStorage):null,crash=_readLive(localStorage);
   if(same&&age(same)<LIVE_RELOAD_MAX&&(current===same.slide||!location.hash))_applyLive(same);
-  else if(crash&&crash.start&&age(crash)<LIVE_OFFER_MAX&&!(current===1&&crash.slide===1)&&nav!=='reload')_offerResume(crash);
+  if(crash&&crash.start&&age(crash)<LIVE_OFFER_MAX&&!(current===1&&crash.slide===1)&&!(same&&same.start))_offerResume(crash);
   window._sdBooted=true;
   setInterval(()=>{if(_talkStartTime&&!_talkPausedAt)_saveLive();},5000);
   addEventListener('pagehide',_saveLive);  // a reload in the same instant as a press: the address already says the new slide, so the saved one must too
