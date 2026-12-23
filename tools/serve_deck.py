@@ -24,6 +24,7 @@ Then, in another shell:
 import argparse
 import functools
 import os
+import re
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -35,7 +36,59 @@ class DeckServer(ThreadingHTTPServer):
     allow_reuse_address = True
 
 
-class QuietHandler(SimpleHTTPRequestHandler):
+class RangeHandler(SimpleHTTPRequestHandler):
+    """Adds byte ranges. The stdlib handler ignores Range, so Chrome treats every video as unseekable
+    (video.seekable is 0-0): setting currentTime or looping a section silently does nothing."""
+
+    def send_head(self):
+        self._span = None
+        path = self.translate_path(self.path)
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", "").strip())
+        if not os.path.isfile(path):
+            return super().send_head()
+        size = os.path.getsize(path)
+        if not m or m[1] == m[2] == "":
+            return super().send_head()
+        if m[1]:
+            start, end = int(m[1]), min(int(m[2]) if m[2] else size - 1, size - 1)
+        else:
+            start, end = max(0, size - int(m[2])), size - 1  # last N bytes
+        if start > end:
+            self.send_response(416)
+            self.send_header("Content-Range", f"bytes */{size}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return None
+        f = open(path, "rb")
+        f.seek(start)
+        self._span = end - start + 1
+        self.send_response(206)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Content-Length", str(self._span))
+        self.end_headers()
+        return f
+
+    def end_headers(self):
+        self.send_header("Accept-Ranges", "bytes")
+        super().end_headers()
+
+    def copyfile(self, source, outputfile):
+        left = getattr(self, "_span", None)
+        try:
+            if left is None:
+                return super().copyfile(source, outputfile)
+            while left > 0:
+                chunk = source.read(min(left, 1 << 16))
+                if not chunk:
+                    break
+                outputfile.write(chunk)
+                left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            pass  # a browser drops a video request as soon as it has what it needs
+
+
+class QuietHandler(RangeHandler):
     def log_message(self, fmt, *args):  # a sweep makes thousands of these
         pass
 
@@ -48,7 +101,7 @@ def main() -> int:
     args = ap.parse_args()
 
     handler = functools.partial(
-        SimpleHTTPRequestHandler if args.verbose else QuietHandler, directory=args.dir
+        RangeHandler if args.verbose else QuietHandler, directory=args.dir
     )
     with DeckServer(("127.0.0.1", args.port), handler) as httpd:
         print(f"serving {args.dir} at http://localhost:{args.port}/ "

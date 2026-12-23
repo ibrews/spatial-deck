@@ -546,6 +546,16 @@ It reconnects after a deck reload and works from `file://`. Details: [Presenter 
 
 Deck shrinks to the top 58% of the window; notes drawer pins to the bottom 42%. Good for single-screen setups. Toggle again to exit.
 
+### Phone Remote (no internet)
+
+```bash
+python3 tools/present.py        # serves the deck here, prints the phone's address
+```
+
+Press `N` on the deck, click **Phone** in the presenter window, and scan the code. The phone shows your notes, the clock, your pace and what the next click does. It has a large **Next**, plus Back, Black and a slide list. Next does what it does on the laptop: it finishes a running animation, then takes the next step.
+
+It runs on your local network only. Conference Wi-Fi often keeps guests' devices apart, so the setup that works everywhere is your **phone's hotspot with the laptop joined to it**. The remote itself needs no internet, but the deck still loads its fonts and Three.js from the web; with no connection at all, serve the [offline folder](#a-folder-checked): `python3 tools/present.py --html ~/Desktop/my-talk/index.html`. If the connection drops, the phone says so and ignores presses instead of sending them late; the deck carries on. The address carries a random key that is new on each run, so do not show the code on the projector. Turn off your phone's auto-lock for the talk: over plain http a browser will not let the page keep the screen on.
+
 ### Phone Speaker Companion (`?notes`)
 
 Open `index.html?notes` on your phone for a touch-optimized speaker view:
@@ -636,25 +646,24 @@ const PARK = [5, 8]; // move these slides to the end
 
 ## 📦 Offline Export
 
-Spatial Deck works from `file://` for most features. For a fully offline experience:
+Assume the venue Wi-Fi fails. A plain copy of the folder opens from `file://`, but it loses its fonts and the 3D content, because both come from the network. Two ways to take everything with you:
 
-### Quick (covers 90% of cases)
-
-Just copy the folder. `index.html` + `media/` = done.
-
-### Full Offline (3D map + custom fonts)
-
-Use the **📦 Export for Offline** button in Settings, or manually:
+### A folder, checked
 
 ```bash
-# Download Three.js
-mkdir -p lib
-curl -o lib/three.module.min.js \
-  "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.min.js"
-
-# Update import map in index.html:
-#   "three":"https://cdn.jsdelivr.net/..." → "three":"./lib/three.module.min.js"
+python3 tools/bundle_offline.py --out ~/Desktop/my-talk          # add --zip for a zip next to it
+python3 tools/bundle_offline.py --check-only ~/Desktop/my-talk   # run it again on the machine you will present from
 ```
+
+This copies the deck without the authoring files, stores every remote font, script, image and video next to it, and then **opens the copy in Chrome with the network cut off and walks every slide**. Missing pictures, dead videos, failed fonts and script errors are listed by slide. So is anything no export can carry, such as an embedded website or a YouTube video. Double-click `index.html` in the folder to present.
+
+### One file
+
+**📦 Export for Offline** in Settings → **Make one file** produces a single `.html` with the fonts, Three.js, slide modules, images and videos inside, plus your Settings and Move Mode changes from this browser. Open the deck over `http://` for this one (GitHub Pages or `python3 tools/serve_deck.py`): a page opened from a file is not allowed to read its own images. Large videos make a large file, so prefer the folder for those.
+
+Either copy contains your speaker notes. QR codes are drawn by the deck itself and never need a connection.
+
+> Pointing the import map at a local `three.module.min.js` does not work from `file://`: browsers refuse to import a module from a file. Both exports store Three.js inside the import map instead.
 
 ### Including 3D Models (GLTF, OBJ, etc.)
 
@@ -945,6 +954,7 @@ python3 tools/export_pdf.py  --out talk.pdf              # one 16:9 page per sli
 python3 tools/export_pptx.py --visual --out talk.pptx    # full-bleed slide images + speaker notes
 python3 tools/export_video.py --out walkthrough.mp4      # the LIVE deck auto-played end to end
 python3 tools/capture_slides.py --out-dir shots/         # just the per-slide PNGs
+python3 tools/bundle_offline.py --out ~/Desktop/my-talk  # the live deck itself, for a venue with no internet
 ```
 
 `export_video.py` records the deck like a presenter would step through it — transitions, multi-step builds, media-cycler reveals, videos, the constellation map, 3D content, all live (`--dwell` controls pacing; `--gif` emits a compact GIF too; works against a local file or any `--url`). Web Audio SFX aren't captured — lay a music bed on with ffmpeg afterwards.
@@ -1086,6 +1096,8 @@ spatial-deck/
 │   ├── merge_decks.py     ← Merge N decks + flag conflicts
 │   ├── peer_review.py     ← Two-reviewer fleet critique w/ merge-vote
 │   ├── capture_slides.py  ← Headless-Chrome per-slide PNG capture (?shot=N)
+│   ├── bundle_offline.py  ← Folder that presents with no internet, walked with the network off to prove it
+│   ├── present.py         ← Present with your phone as the remote, over the local network, no internet
 │   ├── serve_deck.py      ← Threaded local server for headless passes (NOT python -m http.server)
 │   ├── sweep_deck.mjs     ← Behavioral sweep: clipped text, broken media, console errors, contact sheets
 │   ├── export_pdf.py      ← Pixel-faithful PDF (deck-rendered) + fidelity report
