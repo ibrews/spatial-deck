@@ -4,6 +4,7 @@ import contextlib
 import io
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
@@ -34,6 +35,17 @@ import import_pptx
 import merge_decks
 import merge_sections
 import slide
+
+
+def symlink(link, target):
+    """Windows refuses symlinks without Developer Mode or admin; say so instead of failing the test."""
+    try:
+        link.symlink_to(target)
+    except OSError:
+        if os.name != 'nt':
+            raise
+        return False
+    return True
 
 
 class Tags(HTMLParser):
@@ -202,11 +214,11 @@ assert.deepEqual(slides.map(s=>s.dataset.speaker),['One','Three','Two']);"""
         out.mkdir()
         (source/'A B.png').write_bytes(b'image fixture')
         (self.root/'other.png').write_bytes(b'outside')
-        (source/'link.png').symlink_to(self.root/'other.png')
+        linked = ['link.png'] if symlink(source/'link.png', self.root/'other.png') else []
         with patch.object(import_html, 'REPO_ROOT', self.root):
             def copy(src):
                 return import_html.copy_image(src, source/'talk.html', out, 1, 0)
-            for url in ('../other.png', '%2e%2e/other.png', str(self.root/'other.png'), 'link.png',
+            for url in ('../other.png', '%2e%2e/other.png', str(self.root/'other.png'), *linked,
                         'data:image/png;base64,@@@@', 'data:text/plain;base64,QQ=='):
                 self.assertEqual(copy(url), '', url)
             self.assertEqual(list(out.iterdir()), [])
@@ -331,7 +343,8 @@ class SlideModules(unittest.TestCase):
                 self.pull()
             self.assertEqual((self.dst/'slides/topic/sample/slide.js').read_bytes(), original)
         self.define()
-        (self.mod/'linked').symlink_to(self.dst/'index.html')
+        if not symlink(self.mod/'linked', self.dst/'index.html'):
+            self.skipTest('symlinks need a privilege this Windows account lacks; everything before this passed')
         with self.assertRaisesRegex(ValueError,'symlink'):
             self.pull()
 
