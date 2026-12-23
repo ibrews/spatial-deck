@@ -158,11 +158,11 @@ def main() -> int:
         print(f"  {c}", file=sys.stderr)
 
     if args.out:
-        args.out.write_text(json.dumps(result["sections"], indent=2, ensure_ascii=False))
+        args.out.write_text(json.dumps(result["sections"], indent=2, ensure_ascii=False), encoding="utf-8")
         print(f"[done] Wrote {args.out}", file=sys.stderr)
         if result["conflicts"]:
             report = args.out.with_suffix(".conflicts.md")
-            report.write_text("# Merge conflicts\n\n" + "\n".join(f"- {c}" for c in result["conflicts"]) + "\n")
+            report.write_text("# Merge conflicts\n\n" + "\n".join(f"- {c}" for c in result["conflicts"]) + "\n", encoding="utf-8")
             print(f"[done] Wrote {report}", file=sys.stderr)
     else:
         sys.stdout.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
@@ -170,6 +170,10 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # Windows pipes default to cp1252, which cannot print the symbols used here.
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     try:
         sys.exit(main())
     except (ValueError, OSError) as exc:

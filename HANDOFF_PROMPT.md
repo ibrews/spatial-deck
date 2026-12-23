@@ -94,7 +94,12 @@ Offline tooling reads `SECTIONS`, `AGENDA`, and `TAKEAWAYS` as data literals via
 
 ### Navigation
 - `goTo(n)` — main navigation function, handles animations + per-slide-type hooks
-- `nextVisible(from, dir)` — skips hidden slides
+- `nextVisible(from, dir)` — skips hidden slides (and wraps; the hold at both ends is in `goNext`/`goPrev`, `?loop` turns it off)
+- `forward()` / `backward()` — every human next/back goes through these: complete the running beat (`SD.completeCurrent`), else step, else slide. Never call `advanceStep()`+`goNext()` from a new input handler.
+- `showStep(k)` — put the active slide on step k without replaying motion (`SD.replay` for modules; hand-written steps need `reset()` to go back)
+- `setBlank('black'|'white'|'')`, `talkPause/talkResume/talkReset/talkElapsed()`, `stageState()`; `document` fires `sd:stage` (detail = stageState) after any slide/step/blank/clock change
+- Live state is saved under `sd-live:<pathname>` (sessionStorage for reloads, localStorage for the crash offer). `?print`, `?shot`, `?notes`, `?edit` never read or write it.
+- Browser tests: `node --test tools/tests/*.browser.mjs` (needs playwright, or `PLAYWRIGHT_CORE` + `CHROME_BIN`); `SD_SHOTS=/dir` saves screenshots
 - `current` = index into `allSlides` array
 - `total` = `allSlides.length`
 - URL hash: `#N` jumps to slide N (0-indexed, settings=0, cover=1). `#0` and `#00` both go to settings

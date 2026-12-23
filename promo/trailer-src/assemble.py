@@ -66,7 +66,7 @@ cmd = ["ffmpeg", "-y", "-loglevel", "error", *inputs, "-i", MUSIC,
        "-movflags", "+faststart", out]
 subprocess.run(cmd, check=True)
 d = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                    "-of", "csv=p=0", out], capture_output=True, text=True).stdout.strip()
+                    "-of", "csv=p=0", out], capture_output=True, text=True, encoding="utf-8").stdout.strip()
 print(f"wrote {out} — {float(d):.1f}s (video {total:.2f}s)")
 # segment starts, for keeping the music map in sync
 acc = 0
