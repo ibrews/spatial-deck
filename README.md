@@ -546,6 +546,16 @@ It reconnects after a deck reload and works from `file://`. Details: [Presenter 
 
 Deck shrinks to the top 58% of the window; notes drawer pins to the bottom 42%. Good for single-screen setups. Toggle again to exit.
 
+### Phone Remote (no internet)
+
+```bash
+python3 tools/present.py        # serves the deck here, prints the phone's address
+```
+
+Press `N` on the deck, click **Phone** in the presenter window, and scan the code. The phone shows your notes, the clock, your pace and what the next click does. It has a large **Next**, plus Back, Black and a slide list. Next does what it does on the laptop: it finishes a running animation, then takes the next step.
+
+It runs on your local network only. Conference Wi-Fi often keeps guests' devices apart, so the setup that works everywhere is your **phone's hotspot with the laptop joined to it**. If the connection drops, the phone says so and ignores presses instead of sending them late; the deck carries on. The address carries a random key that is new on each run, so do not show the code on the projector. Turn off your phone's auto-lock for the talk: over plain http a browser will not let the page keep the screen on.
+
 ### Phone Speaker Companion (`?notes`)
 
 Open `index.html?notes` on your phone for a touch-optimized speaker view:
@@ -1087,6 +1097,7 @@ spatial-deck/
 │   ├── peer_review.py     ← Two-reviewer fleet critique w/ merge-vote
 │   ├── capture_slides.py  ← Headless-Chrome per-slide PNG capture (?shot=N)
 │   ├── bundle_offline.py  ← Folder that presents with no internet, walked with the network off to prove it
+│   ├── present.py         ← Present with your phone as the remote, over the local network, no internet
 │   ├── serve_deck.py      ← Threaded local server for headless passes (NOT python -m http.server)
 │   ├── sweep_deck.mjs     ← Behavioral sweep: clipped text, broken media, console errors, contact sheets
 │   ├── export_pdf.py      ← Pixel-faithful PDF (deck-rendered) + fidelity report
