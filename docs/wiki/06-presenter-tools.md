@@ -30,19 +30,27 @@ The clock starts on your first real advance from the cover, not when a deep link
 
 ---
 
-## Presenter Popup (`N`)
+## Presenter Window (`N`)
 
-Press `N` to open a second browser window synchronized to your main deck. Shows:
+Press `N` on the deck. A second window opens; drag it to your laptop screen and put the deck on the projector (`F` for
+fullscreen).
 
-- **Current slide title and notes**
-- **Next slide preview** (thumbnail)
-- **Elapsed time** (MM:SS, starts on first navigation)
-- **Estimated remaining time** (based on notes duration)
-- **Pacing indicator**: 🟢 on pace · 🟡 running long · 🔴 significantly over time
+| Part | What it tells you |
+|---|---|
+| Two previews | The live slide, and exactly what your next click does: the next *step* on this slide, or the next slide. Both are this same deck, laid out at the projector window's size, so they match what the audience sees. |
+| Notes | Large, with `A−` / `A+` (or `-` / `+`). `↑` `↓` scroll. |
+| Clock | Starts when you leave the cover, or press **Start**. **Reset** needs a second press. |
+| Pace | "1:20 behind" or "On pace": your clock against the plan for the slide you are on, from the notes' length. |
+| Ends | The wall-clock time you will finish, and how far that is over or under your slot. |
+| Slot | Taken from `AGENDA.time`; type another number to change it. It is remembered per deck in this browser. |
+| Strip | Every slide, as wide as its planned time, colored by chapter. White is where you are, the amber marker is where the clock says you should be. Click to jump. |
 
-The popup syncs via `BroadcastChannel` — it must be in the same browser on the same machine. Open it before you start presenting; it won't catch navigation it misses.
+**Every key works in either window.** A clicker types into whichever window has focus, so the presenter window answers
+the same keys as the deck: next, back, `B`, `W`, `Home`, `End`. `/` or `G` opens a slide picker (number or words) that
+the audience does not see, which is the fast way back to a slide in Q&A.
 
-> **Two-screen setup**: put the popup on your laptop screen, `index.html` full-screen on the projector.
+If you reload the deck, the window reconnects by itself. If the deck stops answering for five seconds, it says so. It
+works from `file://` too. On a very heavy deck, turn **Previews** off: they load the deck twice more.
 
 ---
 
