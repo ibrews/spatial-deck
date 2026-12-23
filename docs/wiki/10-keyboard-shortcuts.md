@@ -141,6 +141,7 @@ animation; the next press moves on. `?beats=skip` turns this off.
 | `index.html?view` | Explicit view mode (same as default) |
 | `index.html?vertical` | Vertical scroll — slides stack top-to-bottom |
 | `index.html?landscape` | Shows rotate-to-landscape prompt on portrait phones |
+| `index.html?cut=<id>` | Opens one of the deck's length cuts (`CUTS`) |
 | `index.html?notes` | Phone speaker companion view |
 | `index.html#N` | Jump to slide N (0-indexed; 0 = settings, 1 = cover) |
 | `index.html#0` or `#00` | Settings slide |
