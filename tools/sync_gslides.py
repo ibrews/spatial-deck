@@ -298,11 +298,11 @@ def now_iso() -> str:
 def load_manifest(path: Path) -> dict:
     if not path.exists():
         return {}
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def save_manifest(path: Path, data: dict) -> None:
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def slide_key(rec: dict) -> str:
@@ -478,7 +478,7 @@ def write_source_tree(source_dir: Path, records: list[dict], media_blobs: dict[s
             "media_refs": rec["media_refs"],
             "speaker_notes": rec["speaker_notes"],
         }
-        out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+        out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         written.add(out_path.name)
 
     # Prune stale per-slide JSONs (slides removed from source).
