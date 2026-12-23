@@ -22,9 +22,12 @@ Then, in another shell:
     node tools/sweep_deck.mjs http://localhost:8411/ /tmp/sweep 375 812 phone
 """
 import argparse
+import errno
 import functools
 import os
 import re
+import socket
+import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -33,7 +36,23 @@ class DeckServer(ThreadingHTTPServer):
     # slide; anything that doesn't fit the backlog is reset, not queued.
     request_queue_size = 256
     daemon_threads = True
-    allow_reuse_address = True
+    # Elsewhere this only skips the wait after a restart. On Windows it lets a second server take a port that is in use,
+    # and the browser then gets whichever deck answers first.
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        # Windows also lets 0.0.0.0 and 127.0.0.1 share a port. Asking for it exclusively would refuse a quick restart,
+        # so see whether somebody answers there.
+        if os.name == "nt" and self.server_address[1]:
+            with socket.socket() as s:
+                s.settimeout(0.3)
+                if s.connect_ex(("127.0.0.1", self.server_address[1])) == 0:
+                    raise OSError(errno.EADDRINUSE, "another program is using it")
+        super().server_bind()
+
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):  # a browser or phone that went away is not news
+            super().handle_error(request, client_address)
 
 
 class RangeHandler(SimpleHTTPRequestHandler):
@@ -103,7 +122,11 @@ def main() -> int:
     handler = functools.partial(
         RangeHandler if args.verbose else QuietHandler, directory=args.dir
     )
-    with DeckServer(("127.0.0.1", args.port), handler) as httpd:
+    try:
+        httpd = DeckServer(("127.0.0.1", args.port), handler)
+    except OSError as e:
+        ap.error(f"port {args.port} is not free ({e.strerror}); try --port {args.port + 1}")
+    with httpd:
         print(f"serving {args.dir} at http://localhost:{args.port}/ "
               f"(threaded, backlog {DeckServer.request_queue_size}) — ctrl-c to stop")
         try:
@@ -115,7 +138,6 @@ def main() -> int:
 
 if __name__ == "__main__":
     # Windows pipes default to cp1252, which cannot print the symbols used here.
-    import sys
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
     raise SystemExit(main())

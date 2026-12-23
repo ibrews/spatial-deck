@@ -70,6 +70,30 @@ class PresentServer(unittest.TestCase):
         self.assertIn(b"OUTSIDE", self.ask("/media/out.txt", "127.0.0.1", key=False))
         self.assertEqual(self.status("/media/repo/config", "127.0.0.1", key=False), 404)
 
+    def test_a_port_in_use_is_refused_not_shared(self):
+        # Windows would let both bind; the browser then gets either deck and the phone's key fits only one of them.
+        with self.assertRaises(OSError):
+            present.make_server(self.deck / "index.html", self.port, LAN, "K")[0].server_close()
+        with self.assertRaises(OSError):  # a plain local server on the same port, too
+            present.DeckServer(("127.0.0.1", self.port), present.QuietHandler).server_close()
+
+    def test_a_connection_that_vanishes_leaves_the_terminal_quiet(self):
+        import contextlib
+        import io
+        import struct
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            for start in (b"", b"GET / HT", b"POST /_sd/cmd HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 50\r\n\r\n{"):
+                for _ in range(10):
+                    s = socket.create_connection(("127.0.0.1", self.port))
+                    s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("hh" if os.name == "nt" else "ii", 1, 0))  # close with a reset
+                    if start:
+                        s.sendall(start)
+                    time.sleep(.02)
+                    s.close()
+            time.sleep(.3)
+        self.assertEqual(err.getvalue(), "")
+
     def test_no_other_site_may_frame_the_deck(self):
         self.assertIn(b"frame-ancestors 'self'", self.ask("/", "127.0.0.1", key=False))
 
