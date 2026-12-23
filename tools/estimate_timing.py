@@ -4,6 +4,7 @@ Matches the formula used inside index.html's presenter popup:
   - Bullet-shaped notes (short phrases or "-" / "•" lines): ~20 sec each
   - Prose notes: 150 words per minute
   - No notes at all: 30 sec default
+  - `secs` on a lesson or case wins over all of these: it is your own planned time
   - Case slides without notes still get a base of `30s + 10s per bullet`.
 
 Outputs a per-slide table + total. Flags slides whose estimated duration
@@ -16,6 +17,7 @@ index.html directly).
 Usage:
     python3 tools/estimate_timing.py
     python3 tools/estimate_timing.py --target 20  # 20-minute talk
+    python3 tools/estimate_timing.py --cut 20     # only the slides in one of the deck's CUTS
     python3 tools/estimate_timing.py --json
     python3 tools/estimate_timing.py --generate > notes-patch.json
 """
@@ -28,7 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from fleet_client import call_json, ENDPOINTS  # noqa: E402
-from deck_data import extract_sections
+from deck_data import extract_const, extract_sections
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_HTML = REPO_ROOT / "index.html"
@@ -59,17 +61,30 @@ def classify_notes(notes: str) -> tuple[str, int]:
     return "prose", max(SEC_DEFAULT, round(words / WPM_PROSE * 60))
 
 
+def own_secs(entry: dict) -> int:
+    v = entry.get("secs")
+    return round(v) if isinstance(v, (int, float)) and v > 0 else 0
+
+
+def in_cut(entry: dict, cut: str | None) -> bool:
+    only = entry.get("only")
+    if cut is None or only is None:
+        return True
+    return cut in [str(x) for x in (only if isinstance(only, list) else [only])]
+
+
 def estimate_case(case: dict) -> dict:
     notes = (case.get("notes") or "").strip()
     kind, secs = classify_notes(notes)
-    if kind == "empty":
+    if kind == "empty" and not own_secs(case):
         # Fallback: base on bullet count on the slide itself.
         bc = len(case.get("bullets") or [])
         secs = SEC_CASE_BASE + bc * SEC_PER_CASE_BULLET
+    own = own_secs(case)
     return {
         "title": (case.get("title") or "").replace("\n", " ")[:60],
-        "kind": kind,
-        "seconds": secs,
+        "kind": "yours" if own else kind,
+        "seconds": own or secs,
         "words": len(WORDS_RE.findall(notes)),
         "has_notes": bool(notes),
     }
@@ -78,10 +93,11 @@ def estimate_case(case: dict) -> dict:
 def estimate_lesson(lesson: dict) -> dict:
     notes = (lesson.get("notes") or "").strip()
     kind, secs = classify_notes(notes)
+    own = own_secs(lesson)
     return {
         "title": (lesson.get("title") or "").replace("\n", " ")[:60],
-        "kind": kind,
-        "seconds": secs,
+        "kind": "yours" if own else kind,
+        "seconds": own or secs,
         "words": len(WORDS_RE.findall(notes)),
         "has_notes": bool(notes),
     }
@@ -131,6 +147,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--html", type=Path, default=DEFAULT_HTML)
     ap.add_argument("--target", type=float, default=0.0, help="target total minutes (flag over/under)")
+    ap.add_argument("--cut", help="time one of the deck's length cuts (an id from CUTS)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--generate", action="store_true",
                     help="Draft notes for slides missing them (outputs a JSON patch).")
@@ -138,9 +155,16 @@ def main() -> int:
     args = ap.parse_args()
 
     sections = extract_sections(args.html)
+    if args.cut is not None:
+        cuts = {str(c.get("id")): c for c in extract_const(args.html, "CUTS") or []}
+        if args.cut not in cuts:
+            ap.error(f"no cut {args.cut!r}; this deck has: {', '.join(cuts) or 'none'}")
+        args.target = args.target or float(cuts[args.cut].get("minutes") or 0)
 
     rows: list[dict] = []
     for ch_idx, ch in enumerate(sections):
+        if not in_cut(ch, args.cut):
+            continue
         lesson = ch.get("lesson") or {}
         if lesson:
             row = estimate_lesson(lesson)
@@ -148,6 +172,8 @@ def main() -> int:
             row["type"] = "lesson"
             rows.append(row)
         for ci, c in enumerate(ch.get("cases") or []):
+            if not in_cut(c, args.cut):
+                continue
             row = estimate_case(c)
             row["where"] = f"chapter[{ch_idx}].case[{ci}]"
             row["type"] = "case"

@@ -237,6 +237,7 @@ Set `layout:` on a case study entry:
 | `yoursite.com/?edit` | Edit mode — all chrome visible, even on mobile |
 | `yoursite.com/?view` | Explicit view mode (same as default) |
 | `yoursite.com/?landscape` | Shows "rotate to landscape" prompt on portrait phones |
+| `yoursite.com/?cut=20` | Opens one of the deck's [length cuts](#one-deck-several-lengths) |
 | `yoursite.com/?vertical` | Vertical scroll mode — slides flow down the page (long-form / web-doc reading) |
 | `yoursite.com/?edit` | Edit mode — lands on Settings slide (slide 0) so you can configure first |
 | `yoursite.com/?edit#15` | Edit mode, starting at slide 15 |
@@ -540,7 +541,24 @@ A second window for your laptop screen while the deck is on the projector:
 - A strip of the whole talk, one block per slide as wide as its planned time, with a marker where you should be
 - A private slide picker (`/`), black and white screen, and the same keys as the deck, so a clicker works whichever window has focus
 
+- **Timing**: every run is recorded slide by slide. See where you overran, and let a real rehearsal become the plan instead of a word count
+- **Skip** next to any slide in the list drops it quietly; if the deck has [length cuts](#one-deck-several-lengths), a menu shows when each would end and switches to it
+
 It reconnects after a deck reload and works from `file://`. Details: [Presenter Tools](docs/wiki/06-presenter-tools.md#presenter-window-n).
+
+### One Deck, Several Lengths
+
+```javascript
+const CUTS = [
+  { id:'40', label:'40 minutes', minutes:40 },
+  { id:'20', label:'20 minutes', minutes:20 },
+];
+// on a chapter or a case; without `only` it is in every cut
+{ year:'CH 4', only:'40', lesson:{…}, cases:[…] }
+{ title:'Deep dive', only:['40'], secs:90, … }     // secs = your own planned time for this slide
+```
+
+`index.html?cut=20` opens the short version: the slides, the agenda, the map and the "Third: …" signposts all follow. Switch in the presenter window while you talk and only the slides ahead of you change; the slot you were given stays the same. `python3 tools/estimate_timing.py --cut 20` times a cut, and `lint_deck.py` catches a misspelled one.
 
 ### Split Presenter View (`Shift+P`)
 

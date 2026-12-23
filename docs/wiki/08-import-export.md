@@ -210,7 +210,7 @@ You can also just open `index.html?print` in a browser and File → Print.
 
 ### Offline copies
 
-`bundle_offline.py` writes a folder that presents with no internet, then proves it: headless Chrome opens the copy from `file://` with every host blocked and walks every visible slide.
+`bundle_offline.py` writes a folder that presents with no internet, then proves it: headless Chrome opens the copy from `file://` with every host blocked and walks every slide you can show, in every length cut.
 
 ```bash
 python3 tools/bundle_offline.py --out ~/Desktop/my-talk --zip

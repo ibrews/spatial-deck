@@ -252,7 +252,8 @@ TAIL = """<script>addEventListener('load',async function(){
     var im=document.querySelector('script[type="importmap"]'),keys=im?Object.keys(JSON.parse(im.textContent).imports):[];
     for(const k of keys)if(!k.endsWith('/'))try{await import(k);}catch(e){__off.bad['module '+k]=e.message;}
     out.slides=total;
-    for(let i=0;i<total;i++){const s=allSlides[i];if(s.dataset.hidden==='1')continue;out.visible++;goTo(i);
+    for(let i=0;i<total;i++){const s=allSlides[i];if(s.dataset.hidden==='1'&&s.dataset.cut!=='1')continue;out.visible++;goTo(i);  // a slide only another cut shows has to work too
+     
       const m=[...s.querySelectorAll('img,video')].filter(e=>e.currentSrc||e.getAttribute('src'));m.forEach(e=>{e.loading='eager';if(e.tagName==='VIDEO'){e.preload='auto';}});
       const ok=e=>e.tagName==='IMG'?e.complete:(e.readyState>=2||!!e.error);
       for(let n=0;n<40&&!m.every(ok);n++)await wait(100);
