@@ -107,7 +107,8 @@ python3 tools/present.py --html ~/Desktop/my-talk/index.html   # an offline fold
 |---|---|
 | Which network? | Any network that lets the phone reach the laptop. Guest Wi-Fi often blocks that. Your phone's hotspot, with the laptop joined to it, does not depend on the venue and needs no data |
 | What if it drops? | The phone turns red at the top and ignores presses until the laptop answers again. A press is never saved up and sent late |
-| Who can control the deck? | This computer, and anyone who has the address from this run. The key is random and changes every time you start the tool. It travels over plain http, so prefer your own hotspot to an open network |
+| Who can control the deck? | This computer, and anyone who has the address from this run. The key is random and changes every time you start the tool. A phone cannot load `tools/`, dotfiles, credentials, or anything a symlink in the deck's folder points to elsewhere, so pictures linked in that way are missing from its **Previews**. It travels over plain http, so prefer your own hotspot to an open network |
+| Two deck tabs open? | The phone follows the one opened last. Go back to the other (click or press a key in it) and the phone follows that one |
 | Does the phone stay awake? | Not by itself. Browsers allow that only over https, so set auto-lock to Never before you start |
 | Slide pictures on the phone? | Off at first, because each one is a full copy of the deck. Turn **Previews** on if the phone can take it |
 | Wrong address in the code? | Start again with `--ip 192.168.x.x`. The terminal lists the other addresses it found |

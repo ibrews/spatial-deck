@@ -1680,11 +1680,14 @@ const sdQR=(function(){
     flip(best);format(best);return m;
   }
   // Four quiet modules all round (the standard's minimum): scanners need it when the card behind is dark.
-  function qr(text){const m=matrix(String(text)),n=m.length;let d='';m.forEach((row,y)=>row.forEach((c,x)=>{if(c)d+='M'+(x+4)+' '+(y+4)+'h1v1h-1z';}));
+  function draw(text){const m=matrix(String(text)),n=m.length;let d='';m.forEach((row,y)=>row.forEach((c,x)=>{if(c)d+='M'+(x+4)+' '+(y+4)+'h1v1h-1z';}));
     return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+(n+8)+' '+(n+8)+'" width="400" height="400" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h'+(n+8)+'v'+(n+8)+'H0z"/><path d="'+d+'"/></svg>');}
+  // A slide calls this while the deck is being built, so it must not throw: one over-long link would leave a talk with no slides.
+  function qr(text){try{return draw(text);}catch(e){console.error(e.message);
+    return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400"><path fill="#fff" d="M0 0h400v400H0z"/><text x="200" y="190" text-anchor="middle" font-family="sans-serif" font-size="34" fill="#b00020">Link too long<tspan x="200" dy="44">for a QR code</tspan></text></svg>');}}
   qr.matrix=matrix;
   // Slides written against api.qrserver.com (hand-made HTML, older decks) get the same code, drawn here.
-  qr.localize=root=>root.querySelectorAll('img[src*="api.qrserver.com"]').forEach(im=>{try{const d=new URL(im.src).searchParams.get('data');if(d)im.src=qr(d);}catch(e){/* leave it */}});
+  qr.localize=root=>root.querySelectorAll('img[src*="api.qrserver.com"]').forEach(im=>{try{const d=new URL(im.src).searchParams.get('data');if(d)im.src=draw(d);}catch(e){/* leave it */}});
   return qr;
 })();
 
@@ -2190,13 +2193,14 @@ function setTransition(slide,name){
   slide.style.animation=name?name+' .4s ease forwards':'';
   if(name)transitionTimers.set(slide,setTimeout(()=>{slide.style.animation='';transitionTimers.delete(slide);},450));
 }
-function goTo(n,fwd){if(!Number.isInteger(n)||n<0||n>=total||n===current)return;window._killAllSfx();const dir=fwd!==undefined?fwd:n>current;direction=dir?1:-1;if(window._verticalMode){const prev=allSlides[current];if(prev)prev.classList.remove('active');current=n;_primeSlideMedia(n);const next=allSlides[current];next.classList.add('active');try{next.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){next.scrollIntoView();}updateHUD();updateHash();if(typeof gridEnsureSlide==='function')gridEnsureSlide();if(window.kfOnSlideEnter)window.kfOnSlideEnter();return;}const trans=(window._sdCfg||JSON.parse(localStorage.getItem('sd-cfg')||'{}')).transition||'slide';const prev=allSlides[current];prev.classList.remove('active');if(trans==='none'){setTransition(prev,'');}else{let exitAnim;if(trans==='fade')exitAnim='fadeOut';else if(trans==='zoom')exitAnim=dir?'zoomOutFwd':'zoomOutBwd';else exitAnim=dir?'slideOutFwd':'slideOutBwd';setTransition(prev,exitAnim);}current=n;_primeSlideMedia(n);const next=allSlides[current];next.classList.add('active');if(trans==='none'){setTransition(next,'');}else{let enterAnim;if(trans==='fade')enterAnim='fadeIn';else if(trans==='zoom')enterAnim=dir?'zoomInFwd':'zoomInBwd';else enterAnim=dir?'slideInFwd':'slideInBwd';setTransition(next,enterAnim);}updateHUD();updateHash();playWhoosh();if(typeof gridEnsureSlide==='function')gridEnsureSlide();if(window.kfOnSlideEnter)window.kfOnSlideEnter();}
+function goTo(n,fwd){if(!Number.isInteger(n)||n<0||n>=total||n===current)return;window._killAllSfx();{const f=document.activeElement;if(f&&allSlides[current].contains(f))f.blur();}/* a field or frame focused on the slide you leave would go on swallowing every key */const dir=fwd!==undefined?fwd:n>current;direction=dir?1:-1;if(window._verticalMode){const prev=allSlides[current];if(prev)prev.classList.remove('active');current=n;_primeSlideMedia(n);const next=allSlides[current];next.classList.add('active');try{next.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){next.scrollIntoView();}updateHUD();updateHash();if(typeof gridEnsureSlide==='function')gridEnsureSlide();if(window.kfOnSlideEnter)window.kfOnSlideEnter();return;}const trans=(window._sdCfg||JSON.parse(localStorage.getItem('sd-cfg')||'{}')).transition||'slide';const prev=allSlides[current];prev.classList.remove('active');if(trans==='none'){setTransition(prev,'');}else{let exitAnim;if(trans==='fade')exitAnim='fadeOut';else if(trans==='zoom')exitAnim=dir?'zoomOutFwd':'zoomOutBwd';else exitAnim=dir?'slideOutFwd':'slideOutBwd';setTransition(prev,exitAnim);}current=n;_primeSlideMedia(n);const next=allSlides[current];next.classList.add('active');if(trans==='none'){setTransition(next,'');}else{let enterAnim;if(trans==='fade')enterAnim='fadeIn';else if(trans==='zoom')enterAnim=dir?'zoomInFwd':'zoomInBwd';else enterAnim=dir?'slideInFwd':'slideInBwd';setTransition(next,enterAnim);}updateHUD();updateHash();playWhoosh();if(typeof gridEnsureSlide==='function')gridEnsureSlide();if(window.kfOnSlideEnter)window.kfOnSlideEnter();}
 // The deck holds at both ends: one click too many after the last slide must not throw the cover back on the screen.
 // ?loop (kiosk) wraps, and so does autoplay.
 function _hold(d){window._sdHeld=d;if(typeof annoToast==='function'&&!document.body.classList.contains('presentation-mode'))annoToast(d>0?'Last slide':'First slide');if(typeof stageChanged==='function')stageChanged();}
 function goNext(){const n=nextVisible(current,1);if(n<=current&&!window._loopDeck)return _hold(1);goTo(n,true);}
 function goPrev(){const n=nextVisible(current,-1);if(n>=current&&!window._loopDeck)return _hold(-1);goTo(n,false);}
-function advanceStep(){const ss=slideSteps.get(allSlides[current]);if(ss&&ss.current<ss.steps.length){ss.steps[ss.current]();ss.current++;updateStepIndicator();if(typeof stageChanged==='function')stageChanged();return true;}return false;}
+// A step that throws still counts as taken: otherwise every later press retries it and the deck is stuck on this slide.
+function advanceStep(){const ss=slideSteps.get(allSlides[current]);if(ss&&ss.current<ss.steps.length){try{ss.steps[ss.current]();}catch(e){console.error('Step '+(ss.current+1)+' on slide '+current+' threw',e);}ss.current++;updateStepIndicator();if(typeof stageChanged==='function')stageChanged();return true;}return false;}
 // Put the active slide on step k without replaying its motion (resume after a reload, step back). A module can always do
 // it; hand-written steps need a reset() to go backward.
 function showStep(k){const sl=allSlides[current],ss=slideSteps.get(sl);if(!ss)return false;k=Math.max(0,Math.min(ss.steps.length,k|0));
@@ -2700,13 +2704,18 @@ if(window.SD_RELAY&&window.EventSource&&!/[?&](preview|print|shot|notes)\b/.test
   async function push(){if(!_phones)return;if(busy){again=true;return;}busy=true;
     try{const d=_consoleDeck(),sig=JSON.stringify(d);if(sig!==sent){await post(d);sent=sig;}await post(_consoleState());}catch(e){sent='';}
     busy=false;if(again){again=false;push();}}
-  const es=new EventSource('/_sd/events?as=deck');
+  let es;
+  const join=()=>{es=new EventSource('/_sd/events?as=deck');
   es.onopen=()=>{sent='';post({type:'page',html:_consoleHTML(true)}).then(push,()=>{});};
   es.onerror=()=>{_phones=0;};
   es.onmessage=e=>{const m=JSON.parse(e.data);
-    if(m.type==='cmd')stageCommand(m.cmd,m.arg);
+    if(m.type==='cmd'){if(Date.now()-m.at<2500)stageCommand(m.cmd,m.arg);}  // a deck that froze for a moment must not catch up on every press at once
     else if(m.type==='phones'){if(m.n>_phones)sent='';_phones=m.n;push();sendNotesUpdate();}
-    else if(m.type==='replaced'){es.close();_phones=0;_stageToast('This deck was opened in another window. The phone remote follows that one now.');}};
+    else if(m.type==='replaced'){es.close();_phones=0;_stageToast('This deck was opened in another window. The phone remote follows that one now, until you come back to this one.');
+      // Opened twice by accident, looked up something, closed it: the deck you return to is the one the phone should drive.
+      const back=()=>{if(document.visibilityState!=='visible')return;removeEventListener('focus',back);document.removeEventListener('visibilitychange',back);document.removeEventListener('keydown',back,true);join();};
+      addEventListener('focus',back);document.addEventListener('visibilitychange',back);document.addEventListener('keydown',back,true);}};};
+  join();
   document.addEventListener('sd:stage',push);setInterval(push,1000);
 });
 function openPresenterPopup(){
@@ -3021,7 +3030,7 @@ async function buildStandalone(say=()=>{}){
       try{return '<script'+m[1]+m[3]+'>'+inScript(await text(new URL(m[2],url).href))+'</'+'script>';}catch(e){missing.add(m[2]);return null;}});}
 
   say('Reading the deck…');
-  let html=await text(page);
+  let html=(await text(page)).replace(/<script>window\.SD_RELAY=[^<]*<\/script>/,'');  // present.py's phone address holds this run's key; it does not belong in a file you hand on
   const mods=[...html.matchAll(/<script src="(slides\/[^"]+\/)slide\.js"><\/script>/g)].map(m=>m[1]),src=[[html,'']];
   for(const b of mods){try{src.push([await text(root+b+'slide.js'),b]);}catch(e){missing.add(b+'slide.js');}}
   words=src.map(x=>x[0]).join('\n');
@@ -4031,32 +4040,35 @@ function setBlank(mode){mode=mode==='black'||mode==='white'?mode:'';if(mode===(w
   else if(!mode){_blankVids.forEach(v=>{if(v.closest('.slide.active'))v.play().catch(()=>{});});_blankVids=[];}
   stageChanged();}
 function toggleBlank(mode){setBlank(window._sdBlank===mode?'':mode);}
-const _NAV_KEYS=['ArrowRight','ArrowLeft','PageDown','PageUp',' ','Enter','Escape','Backspace'];
+const _NAV_KEYS=['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','PageDown','PageUp','Enter','Escape','Backspace','Home','End'];
+let _unblankedAt=-1e9;
 document.addEventListener('keydown',e=>{
   if(!_stageMode||e.target.closest('input,textarea,select,[contenteditable]')||window._moveMode||document.body.classList.contains('annotate-mode'))return;
   const plain=!e.metaKey&&!e.ctrlKey&&!e.altKey;
   // F5 and Shift+F5 are what a clicker's play button sends. During a talk they would reload the deck on the projector;
   // Ctrl/Cmd+R still reloads.
   if(e.key==='F5'&&plain&&_talkStartTime&&!_talkPausedAt){e.preventDefault();e.stopImmediatePropagation();return;}
-  if(!plain)return;
   // The first press after a blackout only brings the slide back; it never advances behind the curtain.
-  if(window._sdBlank&&_NAV_KEYS.includes(e.key)){e.preventDefault();e.stopImmediatePropagation();setBlank('');return;}
+  // Nor may anything open there: '/' sits next to '.', and a search field you cannot see would swallow every key.
+  if(window._sdBlank&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='f'){e.preventDefault();e.stopImmediatePropagation();setBlank('');return;}
+  if(!plain)return;
+  if(window._sdBlank&&(_NAV_KEYS.includes(e.key)||(e.key.length===1&&!/[bwfn.,]/i.test(e.key)))){e.preventDefault();e.stopImmediatePropagation();setBlank('');return;}
   if(e.repeat)return;
   if(e.key==='b'||e.key==='B'||e.key==='.'){e.preventDefault();e.stopImmediatePropagation();toggleBlank('black');}
   else if(e.key==='w'||e.key==='W'||e.key===','){e.preventDefault();e.stopImmediatePropagation();toggleBlank('white');}
   else if(e.key==='f'||e.key==='F'){e.preventDefault();toggleFullscreen();}
 },true);
-['touchend','click','dblclick'].forEach(t=>document.addEventListener(t,e=>{if(!window._sdBlank)return;e.preventDefault();e.stopImmediatePropagation();setBlank('');},{capture:true,passive:false}));
+['touchend','click','dblclick'].forEach(t=>document.addEventListener(t,e=>{if(!window._sdBlank&&!(t==='dblclick'&&performance.now()-_unblankedAt<700))return;e.preventDefault();e.stopImmediatePropagation();setBlank('');_unblankedAt=performance.now();},{capture:true,passive:false}));  // the first click of a double-click lifts the curtain; its second half must not advance
 function toggleFullscreen(){const d=document,el=d.documentElement;if(d.fullscreenElement){d.exitFullscreen().catch(()=>{});return;}
   if(el.requestFullscreen)el.requestFullscreen({navigationUI:'hide'}).catch(()=>{});}
 // ── Resume: slide, step and clock survive a reload; after a crash or a closed tab the deck offers them back ──
 const _liveKey='sd-live:'+location.pathname;
 const LIVE_RELOAD_MAX=6*3600e3,LIVE_OFFER_MAX=30*60e3;
-let _lastLive='';
+let _lastLive='',_ownLive=false;  // _ownLive: the saved talk is this tab's, so this tab may clear it. A fresh tab must leave a crashed talk alone
 function _saveLive(){if(!_stageMode||!window._sdBooted)return;
   const st=stageState(),d={v:1,slide:st.slide,step:st.step,start:_talkStartTime,pausedAt:_talkPausedAt,from:_talkFrom,slideEl:_slideEl,slideAt:_slideAt,cut:_cut,cutMin:_cutMin,hid:allSlides.reduce((a,s,i)=>{if(s.dataset.hidden==='1')a.push(s.dataset.cut==='1'?-i:i);return a;},[]),run:_run&&{id:_run.id,el:_run.el,at:_run.at},ts:Date.now()};
   const j=JSON.stringify(d);_lastLive=j;
-  try{sessionStorage.setItem(_liveKey,j);if(_talkStartTime)localStorage.setItem(_liveKey,j);else localStorage.removeItem(_liveKey);}catch(e){}}
+  try{sessionStorage.setItem(_liveKey,j);if(_talkStartTime)localStorage.setItem(_liveKey,j);else if(_ownLive)localStorage.removeItem(_liveKey);_ownLive=!!_talkStartTime;}catch(e){}}
 function _readLive(store){try{const d=JSON.parse(store.getItem(_liveKey)||'null');return d&&d.v===1&&Number.isInteger(d.slide)&&d.slide>0&&d.slide<total?d:null;}catch(e){return null;}}
 function _applyLive(d){
   if(d.cut&&_cuts.some(c=>c.id===d.cut)&&(d.start||!_params.has('cut'))){_cut=d.cut;_cutMin=d.cutMin||0;}
@@ -4075,7 +4087,7 @@ function bootResume(){
   let nav='';try{nav=performance.getEntriesByType('navigation')[0].type;}catch(e){}
   const age=d=>Date.now()-d.ts,same=nav==='reload'?_readLive(sessionStorage):null,crash=_readLive(localStorage);
   if(same&&age(same)<LIVE_RELOAD_MAX&&(current===same.slide||!location.hash))_applyLive(same);
-  else if(crash&&crash.start&&age(crash)<LIVE_OFFER_MAX&&!(current===1&&crash.slide===1)&&nav!=='reload')_offerResume(crash);
+  if(crash&&crash.start&&age(crash)<LIVE_OFFER_MAX&&!(current===1&&crash.slide===1)&&!(same&&same.start))_offerResume(crash);
   window._sdBooted=true;
   setInterval(()=>{if(_talkStartTime&&!_talkPausedAt)_saveLive();},5000);
   addEventListener('pagehide',_saveLive);  // a reload in the same instant as a press: the address already says the new slide, so the saved one must too

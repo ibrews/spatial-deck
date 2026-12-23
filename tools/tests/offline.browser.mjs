@@ -27,7 +27,7 @@ test('QR codes are drawn by the deck, match the standard, and replace the old we
   const got = await page.evaluate(() => {
     const m = sdQR.matrix('https://github.com/ibrews/spatial-deck');
     const d = document.createElement('div'); d.innerHTML = '<img src="https://api.qrserver.com/v1/create-qr-code/?size=9x9&data=https%3A%2F%2Fexample.com%2F">'; sdQR.localize(d);
-    let long; try { sdQR('x'.repeat(2332)); } catch (e) { long = e.message; }
+    let long; try { sdQR.matrix('x'.repeat(2332)); } catch (e) { long = e.message; }
     return { size: m.length, rows: m.map((r) => parseInt(r.join(''), 2).toString(36)).join('.'), same: d.firstChild.src === sdQR('https://example.com/'), long,
       cards: [...document.querySelectorAll('.qr-card img')].map((i) => [i.src.slice(0, 18), i.alt, i.naturalWidth]) };
   });
@@ -39,6 +39,15 @@ test('QR codes are drawn by the deck, match the standard, and replace the old we
   got.cards.forEach((c) => { assert.equal(c[0], 'data:image/svg+xml'); assert.ok(c[2] > 0); });
   assert.equal(asked.filter((u) => u.includes('qrserver')).length, 0);
   assert.deepEqual(page.errors, []); await context.close();
+});
+
+test('a link too long for a QR code costs one picture, not the deck', async () => {
+  const card = (url) => ({ title: 'Q', layout: 'placed', img: '', placedItems: [{ type: 'qr-card', x: 5, y: 5, w: 20, h: 30, url, label: 'l' }] });
+  const { page, context } = await deckPage(browser, { sections: [{ year: 'CH 1', accent: 'teal', lesson: { title: 'L', short: 'L', tagline: 'x', tags: '' }, cases: [card('https://x.test/' + 'a'.repeat(2400)), card('https://x.test/')] }] });
+  await page.goto(server.url);
+  assert.deepEqual(page.errors, []);
+  assert.deepEqual(await page.evaluate(() => [allSlides.at(-1).dataset.type, ...[...document.querySelectorAll('.placed-qr img')].map((i) => decodeURIComponent(i.src).includes('too long'))]), ['close', true, false]);
+  await context.close();
 });
 
 test('the one-file export presents from file:// with nothing missing', async () => {
