@@ -54,7 +54,9 @@ import re
 import sys
 from pathlib import Path
 
-FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n(.*)$", re.DOTALL)
+from deck_data import declaration
+
+FRONTMATTER_RE = re.compile(r"^---[ \t]*\r?\n(.*?)^---[ \t]*(?:\r?\n|\Z)(.*)\Z", re.S | re.M)
 H1_RE = re.compile(r"^#\s+(.+?)\s*$", re.MULTILINE)
 H2_RE = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
 SPEAKER_NOTES_RE = re.compile(
@@ -74,6 +76,8 @@ def parse_frontmatter(text: str) -> tuple[dict, str]:
     """Return (frontmatter_dict, body) — frontmatter is a flat scalar dict."""
     m = FRONTMATTER_RE.match(text)
     if not m:
+        if text.splitlines()[:1] and text.splitlines()[0].rstrip() == "---":
+            raise ValueError("unterminated slide frontmatter")
         return {}, text
     fm_block, body = m.group(1), m.group(2)
     fm: dict[str, str] = {}
@@ -84,7 +88,9 @@ def parse_frontmatter(text: str) -> tuple[dict, str]:
         if ":" not in line:
             continue
         key, _, val = line.partition(":")
-        val = val.strip().strip('"').strip("'")
+        val = val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            val = val[1:-1]
         fm[key.strip()] = val
     return fm, body
 
@@ -135,7 +141,7 @@ def first_paragraph_after_title(body: str) -> str:
                 break
             i += 1
             continue
-        if s.startswith("---"):
+        if s.startswith("---") or BULLET_RE.match(s):
             break
         # Skip subtitle h2s already eaten? No — collect paragraph text only.
         para.append(s)
@@ -191,56 +197,16 @@ def find_sections_array(html: str) -> tuple[int, int]:
     """Locate the `const SECTIONS = [ ... ];` block. Returns (start, end)
     indices spanning from `const SECTIONS` through the closing `];`.
     Bracket-aware: handles nested arrays."""
-    needle = "const SECTIONS"
-    start = html.find(needle)
-    if start < 0:
-        raise RuntimeError("Could not find 'const SECTIONS' in template.")
-    open_bracket = html.find("[", start)
-    if open_bracket < 0:
-        raise RuntimeError("Could not find opening '[' for SECTIONS.")
-    # Walk brackets respecting strings
-    depth = 0
-    i = open_bracket
-    in_str: str | None = None
-    escape = False
-    while i < len(html):
-        ch = html[i]
-        if in_str:
-            if escape:
-                escape = False
-            elif ch == "\\":
-                escape = True
-            elif ch == in_str:
-                in_str = None
-        else:
-            if ch in ("'", '"', "`"):
-                in_str = ch
-            elif ch == "[":
-                depth += 1
-            elif ch == "]":
-                depth -= 1
-                if depth == 0:
-                    # Expect a `;` shortly after
-                    j = i + 1
-                    while j < len(html) and html[j] in " \t\r\n":
-                        j += 1
-                    if j < len(html) and html[j] == ";":
-                        return start, j + 1
-                    return start, i + 1
-        i += 1
-    raise RuntimeError("Unterminated SECTIONS array in template.")
+    found = declaration(html, "SECTIONS")
+    if not found or not isinstance(found[2], list):
+        raise ValueError("expected const SECTIONS = [...] in template")
+    start, end, _ = found
+    terminator = re.match(r"\s*;", html[end:])
+    return start, end + (terminator.end() if terminator else 0)
 
 
-def js_escape(s: str) -> str:
-    """Escape for embedding in a JS single-quoted string."""
-    if s is None:
-        return ""
-    return (
-        s.replace("\\", "\\\\")
-         .replace("'", "\\'")
-         .replace("\n", "\\n")
-         .replace("\r", "")
-    )
+def script_json(data, **options):
+    return json.dumps(data, ensure_ascii=False, **options).replace("<", r"\u003c")
 
 
 def build_design_token_css(tokens: dict) -> str:
@@ -270,12 +236,17 @@ def build_design_token_css(tokens: dict) -> str:
     }
     rules: list[str] = []
     fonts_display = tokens.get("font_display") or tokens.get("font_body")
+    def css_value(value):
+        if not isinstance(value, str) or re.search(r"[<>{};]", value):
+            raise ValueError(f"invalid design token value {value!r}")
+        return value
+
     if fonts_display:
-        rules.append(f"  --font: {fonts_display};")
+        rules.append(f"  --font: {css_value(fonts_display)};")
     for tk, val in tokens.items():
         if tk in mapping and isinstance(val, str):
             for css_var in mapping[tk]:
-                rules.append(f"  {css_var}: {val};")
+                rules.append(f"  {css_var}: {css_value(val)};")
     if not rules:
         return ""
     return (
@@ -371,6 +342,9 @@ def build_sections(deck_dir: Path, manifest: dict) -> tuple[list, dict, dict]:
             "title":   first["title"],
             "short":   re.sub(r"-", " ", section_name).upper(),
             "tagline": first["subtitle"] or first["title"],
+            "notes": first["notes"],
+            "_speaker": first["_speaker"],
+            "_layout": first["_layout"],
             "tags":    " · ".join(speakers_in_sec) if speakers_in_sec else "",
         }
         cases = []
@@ -378,7 +352,7 @@ def build_sections(deck_dir: Path, manifest: dict) -> tuple[list, dict, dict]:
             cases.append({
                 "title":    s["title"],
                 "subtitle": s["subtitle"],
-                "bullets":  s["bullets"] or [s["subtitle"]] if s["subtitle"] else [],
+                "bullets":  s["bullets"] or ([s["subtitle"]] if s["subtitle"] else []),
                 "notes":    s["notes"],
                 "_speaker": s["_speaker"],
                 "_layout":  s["_layout"],
@@ -410,13 +384,13 @@ def render_sections_js(sections: list) -> str:
     # Strip leading/trailing underscored keys for cleanliness — but the
     # template's renderer ignores unknown keys, and we WANT _layout/_speaker
     # available for color-coding. So we leave them in.
-    payload = json.dumps(sections, ensure_ascii=False, indent=2)
+    payload = script_json(sections, indent=2)
     return f"const SECTIONS = {payload};"
 
 
 def build_speaker_notes_js(notes_map: dict, speakers_map: dict) -> str:
-    notes_json    = json.dumps(notes_map, ensure_ascii=False)
-    speakers_json = json.dumps(speakers_map, ensure_ascii=False)
+    notes_json    = script_json(notes_map)
+    speakers_json = script_json(speakers_map)
     return (
         "<script id=\"kb-speaker-data\">\n"
         f"window._deckSpeakerNotes = {notes_json};\n"
@@ -442,21 +416,21 @@ def patch_template(template_html: str, *,
     # 2. Update <title>
     html = re.sub(
         r"<title>[^<]*</title>",
-        f"<title>{_html_escape(title)}</title>",
+        lambda _: f"<title>{_html_escape(title)}</title>",
         html, count=1,
     )
 
     # 3. Update cover slide title (cov.innerHTML = `...<h1 class="talk-title">...`)
     if cover_title:
         # Replace the first .talk-title content. We use a multiline regex.
-        cover_title_html = _html_escape(cover_title).replace("<br>", "<br>")
+        cover_title_html = _cover_text(cover_title)
         html = re.sub(
             r'(<h1 class="talk-title">)[^<]*(?:<br>[^<]*)*(</h1>)',
             lambda m: f'{m.group(1)}{cover_title_html}{m.group(2)}',
             html, count=1,
         )
     if cover_subtitle:
-        sub_html = _html_escape(cover_subtitle)
+        sub_html = _cover_text(cover_subtitle)
         html = re.sub(
             r'(<p class="talk-subtitle">)[^<]*(</p>)',
             lambda m: f'{m.group(1)}{sub_html}{m.group(2)}',
@@ -481,19 +455,13 @@ def patch_template(template_html: str, *,
         "(function(){\n"
         "  function apply(){\n"
         "    var sections = (typeof SECTIONS!=='undefined') ? SECTIONS : [];\n"
-        "    var slides = document.querySelectorAll('#deck .slide');\n"
-        "    var idx = 0;\n"
-        "    // First slide is cover\n"
-        "    idx = 1;\n"
-        "    sections.forEach(function(sec){\n"
-        "      // Lesson slide gets first slide's speaker\n"
-        "      var firstCase = sec.cases && sec.cases[0];\n"
-        "      var lessonSlide = slides[idx]; idx++;\n"
-        "      if (lessonSlide && firstCase && firstCase._speaker){ lessonSlide.setAttribute('data-speaker', firstCase._speaker); }\n"
-        "      (sec.cases||[]).forEach(function(c){\n"
-        "        var sl = slides[idx]; idx++;\n"
-        "        if (sl && c._speaker){ sl.setAttribute('data-speaker', c._speaker); }\n"
-        "        if (sl && c._layout){ sl.setAttribute('data-layout', c._layout); }\n"
+        "    sections.forEach(function(sec, i){\n"
+        "      var nodes = document.querySelectorAll(`#deck .slide[data-section=\"${i}\"]`);\n"
+        "      var caseIndex = 0;\n"
+        "      nodes.forEach(function(sl){\n"
+        "        var data = sl.dataset.type === 'lesson' ? sec.lesson : sec.cases[sl.dataset.caseIndex || caseIndex++];\n"
+        "        if (data && data._speaker) sl.dataset.speaker = data._speaker;\n"
+        "        if (data && data._layout) sl.dataset.layout = data._layout;\n"
         "      });\n"
         "    });\n"
         "  }\n"
@@ -511,6 +479,11 @@ def patch_template(template_html: str, *,
         html = html[:last_body] + shim + html[last_body:]
 
     return html
+
+
+def _cover_text(s: str) -> str:
+    # The cover is HTML text nested inside a JavaScript template literal.
+    return _html_escape(s).replace("\\", "&#92;").replace("`", "&#96;").replace("$", "&#36;")
 
 
 def _html_escape(s: str) -> str:
@@ -595,4 +568,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (ValueError, OSError) as exc:
+        sys.exit(f"import_kb_deck: {exc}")

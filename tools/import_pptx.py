@@ -24,8 +24,6 @@ import re
 import sys
 from pathlib import Path
 
-from pptx import Presentation
-from pptx.util import Emu
 
 sys.path.insert(0, str(Path(__file__).parent))
 from fleet_client import call_json, ENDPOINTS  # noqa: E402
@@ -80,7 +78,9 @@ def slide_payload(slide) -> tuple[str, list[str], str]:
             body_lines.extend(extract_text(shape))
     notes = ""
     if slide.has_notes_slide:
-        notes = slide.notes_slide.notes_text_frame.text.strip()
+        frame = slide.notes_slide.notes_text_frame
+        if frame is not None:
+            notes = frame.text.strip()
     return title, body_lines, notes
 
 
@@ -158,9 +158,19 @@ def main() -> int:
     stem = SAFE.sub("-", args.pptx.stem).strip("-").lower() or "deck"
     digest = hashlib.sha1(args.pptx.read_bytes()).hexdigest()[:8]
     media_dir = MEDIA_ROOT / f"import-{stem}-{digest}"
+    try:
+        from pptx import Presentation
+        from pptx.exc import PackageNotFoundError
+        from zipfile import BadZipFile
+    except ImportError:
+        print("ERROR: PPTX import requires python-pptx", file=sys.stderr)
+        return 2
+    try:
+        prs = Presentation(str(args.pptx))
+    except (PackageNotFoundError, BadZipFile, KeyError, ValueError, OSError) as exc:
+        print(f"ERROR: invalid PowerPoint file: {exc}", file=sys.stderr)
+        return 2
     media_dir.mkdir(parents=True, exist_ok=True)
-
-    prs = Presentation(str(args.pptx))
     slides = list(prs.slides)
     if args.limit:
         slides = slides[:args.limit]

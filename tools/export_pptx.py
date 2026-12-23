@@ -39,6 +39,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+from deck_assets import local_asset
 from lint_deck import extract_sections  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -47,15 +48,10 @@ DEFAULT_HTML = REPO_ROOT / "index.html"
 try:
     from pptx import Presentation
     from pptx.util import Inches, Pt, Emu
-    from pptx.dgm.color import RGBColor  # type: ignore  # noqa
-except Exception:
-    try:
-        from pptx import Presentation
-        from pptx.util import Inches, Pt, Emu
-        from pptx.dml.color import RGBColor
-    except ImportError:
-        print("ERROR: python-pptx not installed. pip3 install --user --break-system-packages python-pptx", file=sys.stderr)
-        sys.exit(2)
+    from pptx.dml.color import RGBColor
+except ImportError:
+    print("ERROR: PPTX export requires python-pptx", file=sys.stderr)
+    sys.exit(2)
 
 # 16:9 default canvas is 13.33 × 7.5 inches.
 SLIDE_W = Inches(13.333)
@@ -98,12 +94,12 @@ def _add_textbox(slide, left, top, width, height, text, *,
     return tb
 
 
-def _is_local_image(img: str) -> Path | None:
+def _is_local_image(img: str, root: Path = REPO_ROOT) -> Path | None:
     if not img or img.startswith(("IFRAME:", "MEDIA_CYCLER", "data:")):
         return None
-    p = (REPO_ROOT / img) if not img.startswith("/") else Path(img)
+    p = local_asset(root, img)
     try:
-        if p.exists() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".gif", ".webp"):
+        if p and p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".gif", ".webp"):
             return p
     except OSError:
         return None
@@ -115,7 +111,7 @@ def add_chapter_cover(prs: "Presentation", ch: dict):
     _fill_bg(slide)
     accent = ACCENT_RGB.get((ch.get("accent") or "").strip(), ACCENT_RGB["teal"])
     lesson = ch.get("lesson") or {}
-    year = (ch.get("year") or "").strip()
+    year = str(ch.get("year") if ch.get("year") is not None else "").strip()
     short = (lesson.get("short") or "").strip()
     header = year + ((" · " + short) if short and short != year else "")
     _add_textbox(slide, Inches(0.7), Inches(0.7), Inches(12), Inches(0.5),
@@ -133,10 +129,10 @@ def add_chapter_cover(prs: "Presentation", ch: dict):
                      tags, size=12, color=accent)
 
 
-def add_case_slide(prs: "Presentation", c: dict, accent: "RGBColor"):
+def add_case_slide(prs: "Presentation", c: dict, accent: "RGBColor", root: Path = REPO_ROOT):
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _fill_bg(slide)
-    img_path = _is_local_image(c.get("img") or "")
+    img_path = _is_local_image(c.get("img") or "", root)
     text_w = Inches(6.3) if img_path else Inches(12)
 
     _add_textbox(slide, Inches(0.7), Inches(0.7), text_w, Inches(1.2),
@@ -179,7 +175,7 @@ def add_case_slide(prs: "Presentation", c: dict, accent: "RGBColor"):
     bar.line.fill.background()
 
 
-def build(sections: list[dict], out_path: Path) -> tuple[int, int]:
+def build(sections: list[dict], out_path: Path, root: Path = REPO_ROOT) -> tuple[int, int]:
     prs = Presentation()
     prs.slide_width = SLIDE_W
     prs.slide_height = SLIDE_H
@@ -188,7 +184,7 @@ def build(sections: list[dict], out_path: Path) -> tuple[int, int]:
         add_chapter_cover(prs, ch)
         accent = ACCENT_RGB.get((ch.get("accent") or "").strip(), ACCENT_RGB["teal"])
         for c in ch.get("cases") or []:
-            add_case_slide(prs, c, accent)
+            add_case_slide(prs, c, accent, root)
             n_cases += 1
     prs.save(str(out_path))
     return len(sections), n_cases
@@ -209,7 +205,7 @@ def _extra_media(c: dict) -> tuple[int, int]:
     return len(srcs), vids
 
 
-def structural_fidelity(sections: list[dict]) -> list[dict]:
+def structural_fidelity(sections: list[dict], root: Path = REPO_ROOT) -> list[dict]:
     """Per-case degradations the two-column approximation introduces."""
     drops = []
     for si, ch in enumerate(sections):
@@ -232,7 +228,7 @@ def structural_fidelity(sections: list[dict]) -> list[dict]:
                 notes.append(f"iframe -> skipped ({img[7:]})")
             elif img.lower().endswith(VIDEO_EXTS):
                 notes.append("video -> dropped (PPTX structural export embeds images only)")
-            elif img and not _is_local_image(img):
+            elif img and not _is_local_image(img, root):
                 notes.append(f"image not embeddable -> skipped ({img})")
             if notes:
                 title = (c.get("title") or "(untitled)").replace("\n", " ").strip()
@@ -307,7 +303,7 @@ def build_notes_map(sections: list[dict], manifest: dict) -> dict[int, str]:
             expected.append(("case", (si, ci)))
     expected += [("bonus", None), ("map", None), ("close", None)]
 
-    slides = manifest.get("slides") or []
+    slides = [s for s in manifest.get("slides") or [] if s.get("type") not in ("agenda", "takeaways")]
     aligned = len(slides) == len(expected) and all(
         (s.get("type") or "") == e[0] for s, e in zip(slides, expected))
 
@@ -437,10 +433,10 @@ def main() -> int:
             return 2
         sections = [sections[args.chapter]]
 
-    n_ch, n_cases = build(sections, args.out)
+    n_ch, n_cases = build(sections, args.out, args.html.resolve().parent)
     print(f"[done] Wrote {args.out} ({n_ch} chapters, {n_cases} cases, {n_ch + n_cases} slides)", file=sys.stderr)
     if not args.no_report:
-        print_fidelity(structural_fidelity(sections), n_ch + n_cases,
+        print_fidelity(structural_fidelity(sections, args.html.resolve().parent), n_ch + n_cases,
                        STRUCTURAL_DECK_NOTES, args.json,
                        label="slides exported (structural)")
     return 0

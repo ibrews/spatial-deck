@@ -14,6 +14,8 @@ import argparse, hashlib, re, struct, subprocess, sys
 from pathlib import Path
 from urllib.parse import urlparse
 
+from deck_assets import local_asset
+
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE_MD5 = {"social.png": {"5599df306a11e9e8f54abebaa894f7d1"}, "favicon.svg": {"d58951081dfd95ec7ce14890cbcb81ec"}}
 TEMPLATE_REPO = Path.home() / "GH" / "spatial-deck"
@@ -35,13 +37,14 @@ def template_hashes(name):
 
 def origin_slug():
     r = subprocess.run(["git", "-C", str(ROOT), "remote", "get-url", "origin"], capture_output=True, text=True)
-    m = re.search(r"github\.com[:/]([^/]+)/([^/.\s]+)", r.stdout)
+    m = re.search(r"github\.com[:/]([^/]+)/([^/\s]+?)(?:\.git)?/?$", r.stdout.strip(), re.I)
     return (m.group(1).lower(), m.group(2)) if m else (None, None)
 
 
 def image_size(p):
-    b = p.read_bytes()[:64 * 1024]
-    if b[:8] == b"\x89PNG\r\n\x1a\n":
+    with p.open("rb") as stream:
+        b = stream.read(64 * 1024)
+    if len(b) >= 24 and b[12:16] == b"IHDR" and b[:8] == b"\x89PNG\r\n\x1a\n":
         return struct.unpack(">II", b[16:24])
     if b[:2] == b"\xff\xd8":
         i = 2
@@ -54,17 +57,20 @@ def image_size(p):
 
 def local_path(url, owner, repo):
     """Map a Pages URL (or a relative path) to a file in this repo; None if it points somewhere else."""
-    u = urlparse(url)
-    if not u.scheme:
-        return ROOT / url.lstrip("./")
-    if owner and u.netloc.lower() == f"{owner}.github.io" and u.path.startswith(f"/{repo}/"):
-        return ROOT / u.path[len(repo) + 2:]
+    try:
+        u = urlparse(url)
+    except ValueError:
+        return None
+    if not u.scheme and not u.netloc:
+        return local_asset(ROOT, url)
+    if owner and u.scheme in ("https", "http") and u.netloc.lower() == f"{owner}.github.io" and u.path.startswith(f"/{repo}/"):
+        return local_asset(ROOT, u.path[len(repo) + 2:])
     return None
 
 
 def check(html_path):
     owner, repo = origin_slug()
-    if repo == "spatial-deck":
+    if (owner, repo) == ("ibrews", "spatial-deck"):
         return None
     errs = []
     html = html_path.read_text(encoding="utf-8")
@@ -83,7 +89,7 @@ def check(html_path):
         p = local_path(url, owner, repo)
         if p is None:
             errs.append(f"{prop} is not on this repo's Pages site ({owner}.github.io/{repo}/): {url}")
-        elif not p.exists():
+        elif not p.is_file():
             errs.append(f"{prop} file missing in repo: {p.relative_to(ROOT)}")
         else:
             if md5(p.read_bytes()) in social_known:
@@ -96,7 +102,7 @@ def check(html_path):
     fav_known = template_hashes("favicon.svg")
     for href in icons:
         p = local_path(href, owner, repo)
-        if p is None or not p.exists():
+        if p is None or not p.is_file():
             errs.append(f"favicon missing: {href}")
         elif md5(p.read_bytes()) in fav_known:
             errs.append(f"favicon {href} is the template's favicon")
