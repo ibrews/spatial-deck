@@ -180,7 +180,9 @@ Offline tooling reads `SECTIONS`, `AGENDA`, and `TAKEAWAYS` as data literals via
 
 ### Speaker Notes
 - `notes` field in SECTIONS config (string)
-- `N` key opens presenter popup (BroadcastChannel sync)
+- `N` key opens the presenter window: `_consoleHTML()` writes a shell into a pop-up; `_consoleApp()` runs in it and must not use anything from the deck's scope (it is injected with `toString`). Protocol: `{sdc:1,type:'hello'|'cmd'}` up, `{sdc:1,type:'deck'|'state'}` down, over postMessage only, so it works from `file://` and after a deck reload. The deck obeys a window it opened (`e.source.opener===window`), nothing else. New remote controls: add to `STAGE_CMDS`
+- Pace: `talkPlan()` (planned seconds per slide, frozen at 150 wpm), `talkTarget()` (slot), `talkPace()` (behind / finish). Call `talkPlanReset()` after changing notes or durations
+- `?preview=live|next` — the deck as a silent copy inside the presenter window: no sound, input, saved state or remote iframes; the parent posts `{sdc:1,type:'show',slide,step}`
 - `Shift+N` toggles inline drawer
 - `Shift+P` toggles **split presenter view**: deck shrinks to top 58%, notes drawer pins to bottom 42% (no overlap). Auto-opens the notes drawer. Toggle again to exit.
 - Duration estimator: ~20s/bullet, ~150wpm prose, 30s default per noteless slide

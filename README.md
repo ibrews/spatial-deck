@@ -89,7 +89,7 @@ Draft dumb, make it amazing, ship it back out — every leg is tooled:
 2. **Press `M` to enter Move Mode, then drag the title on any slide** — a position like `left:45%, top:32%` auto-copies to your clipboard so you can pass exact coordinates to an AI collaborator.
 3. **Press `A` to enter Annotation Mode and click anywhere on a slide** — a note panel appears; click Export to get all annotations as copyable markdown for AI handoff.
 4. **Open slide 0 (Settings, accessible via the slide grid) and change the font family or accent color** — the entire deck re-themes live without a reload; settings persist across browser restarts.
-5. **Press `N` to open the Presenter Popup, then navigate a few slides** — a second window tracks speaker notes, elapsed time, next-slide preview, and a pacing indicator (green / yellow / red).
+5. **Press `N` to open the presenter window, then press `→` in it** — it drives the deck and shows the live slide, your next click, the notes, and whether you are ahead of or behind the plan.
 6. **Append `?vertical` to the URL (or toggle "Vertical Scroll Mode" in Settings)** — slides flip from step-through presentation to a long-form scrollable page; great for sharing a deck as a readable web doc. Toggle off (or remove `?vertical`) to return to presentation mode.
 7. **Run `python3 tools/export_pdf.py`** — every visible slide captured pixel-faithfully into a 16:9 PDF, rendered by the deck itself (needs Google Chrome installed), ending with a fidelity report of anything that degraded.
 8. **Open any talk from the [Talks built with Spatial Deck](#-talks-built-with-spatial-deck) table** and press `→` — each is a live, single-file deck you can read the source of and fork.
@@ -224,7 +224,7 @@ Set `layout:` on a case study entry:
 | `F` | Fullscreen |
 | `G` | Toggle layout grid (in move mode) |
 | `Cmd/Ctrl + F` or `/` | Search all slide text |
-| `N` | Open presenter popup (speaker notes) |
+| `N` | Open the presenter window (previews, notes, clock, pace) |
 | `Shift + N` | Toggle inline notes drawer |
 | `Shift + P` | Split presenter view (deck top 58%, notes pinned bottom 42%) |
 | `👁` button (mobile) | Toggle UI chrome on touch devices |
@@ -530,14 +530,17 @@ cases: [{
 }]
 ```
 
-### Presenter Popup (`N`)
+### Presenter Window (`N`)
 
-Opens a second window showing:
-- Current slide title and notes
-- Next slide preview
-- Elapsed time (MM:SS)
-- Estimated remaining time
-- Pacing indicator (🟢 on pace / 🟡 running long / 🔴 over time)
+![Presenter window](docs/screenshot-presenter.png)
+
+A second window for your laptop screen while the deck is on the projector:
+- The live slide and **exactly what your next click does** (the next step, or the next slide)
+- Notes at a size you choose, the clock, and pace: "1:20 behind", "Ends 3:42 PM, 0:50 over in a 20 min slot"
+- A strip of the whole talk, one block per slide as wide as its planned time, with a marker where you should be
+- A private slide picker (`/`), black and white screen, and the same keys as the deck, so a clicker works whichever window has focus
+
+It reconnects after a deck reload and works from `file://`. Details: [Presenter Tools](docs/wiki/06-presenter-tools.md#presenter-window-n).
 
 ### Split Presenter View (`Shift+P`)
 
