@@ -90,8 +90,15 @@ def parse(md: str) -> list[dict]:
             chapters.append(chapter)
         return chapter
 
+    continuation = False
     for raw_line in md.splitlines():
         line = raw_line.rstrip()
+
+        if continuation and current and raw_line.startswith("  "):
+            current["bullets"][-1] += "\n" + line[2:]
+            continuation = raw_line.endswith("  ")
+            continue
+        continuation = False
 
         if in_meta_block:
             if line.strip() == "-->":
@@ -129,7 +136,7 @@ def parse(md: str) -> list[dict]:
         if m:
             ch = ensure_chapter()
             current = _make_case()
-            current["title"] = m.group(1).strip()
+            current["title"] = re.sub(r"<br\s*/?>", "\n", m.group(1).strip(), flags=re.I)
             ch["cases"].append(current)
             pending_subtitle_for_current = True
             pending_tagline_for_chapter = False
@@ -157,6 +164,7 @@ def parse(md: str) -> list[dict]:
                 text = IMAGE.sub("", text).strip(" -|")
             if text:
                 current["bullets"].append(text)
+                continuation = raw_line.endswith("  ")
             pending_subtitle_for_current = False
             continue
 
@@ -188,6 +196,8 @@ def parse(md: str) -> list[dict]:
         else:
             current["notes"] = (current["notes"] + " " + line.strip()).strip() if current["notes"] else line.strip()
 
+    if in_meta_block:
+        raise ValueError("unterminated spatial-deck metadata comment")
     return chapters
 
 
@@ -232,7 +242,11 @@ def main() -> int:
         print(f"ERROR: {args.md} not found", file=sys.stderr)
         return 2
 
-    parsed_chapters = parse(args.md.read_text())
+    try:
+        parsed_chapters = parse(args.md.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 3
     # Drop empty chapters (no title, no tagline, no cases).
     parsed_chapters = [c for c in parsed_chapters if c["lesson_title"] or c["cases"] or c["lesson_tagline_parts"]]
     if not parsed_chapters:
@@ -288,7 +302,7 @@ def main() -> int:
     digest = hashlib.sha1(args.md.read_bytes()).hexdigest()[:8]
     out_path = args.out or (REPO_ROOT / "tools" / f"imported-{stem}-{digest}.json")
     payload = built if len(built) > 1 else built[0]
-    out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False))
+    out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     try:
         rel = str(out_path.relative_to(REPO_ROOT))
     except ValueError:
@@ -299,4 +313,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # Windows pipes default to cp1252, which cannot print the symbols used here.
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())

@@ -18,6 +18,7 @@ The `tools/` directory contains Python scripts that bridge external content form
 | `import_video_clip.py` | YouTube/local video download + trim + encode |
 | `export_md.py` | SECTIONS → Markdown |
 | `export_html.py` | SECTIONS → static HTML outline |
+| `bundle_offline.py` | Deck → folder that presents with no internet, checked |
 | `export_pptx.py` | SECTIONS → `.pptx` |
 | `lint_deck.py` | QA report on slide content |
 | `estimate_timing.py` | Per-slide timing table + note drafting |
@@ -206,6 +207,25 @@ python3 tools/capture_slides.py --out-dir shots/        # just the per-slide PNG
 What degrades (and is listed in the post-export **fidelity report**): media cyclers freeze on their first item, iframes become a placeholder panel showing the URL, videos freeze on an early frame, the constellation map captures as-rendered. Hidden slides are excluded, matching the live deck.
 
 You can also just open `index.html?print` in a browser and File → Print.
+
+### Offline copies
+
+`bundle_offline.py` writes a folder that presents with no internet, then proves it: headless Chrome opens the copy from `file://` with every host blocked and walks every slide you can show, in every length cut.
+
+```bash
+python3 tools/bundle_offline.py --out ~/Desktop/my-talk --zip
+python3 tools/bundle_offline.py --check-only ~/Desktop/my-talk
+```
+
+| Result | Meaning |
+|---|---|
+| `READY` | Every image, video, font and module on every slide loaded with the network off |
+| `MISSING` | A file did not load or could not be downloaded; the slide is named, and the exit status is 1 |
+| `still needs a connection` | An embedded website or YouTube video. No export can carry it |
+
+The walk looks inside the deck page. For a slide that is its own page in an iframe, it reads the files for remote addresses but cannot see errors inside the frame while it runs.
+
+The single-file version is in Settings: [Export for Offline](05-theme-settings.md#export-for-offline).
 
 ### Structural exports (editable, content-only)
 

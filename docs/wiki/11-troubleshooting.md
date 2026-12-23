@@ -120,12 +120,19 @@ open('index.html', 'wb').write(data)
 
 ---
 
-## Speaker Notes Not Showing in Presenter Popup
+## Presenter Window Problems
 
-**Check:**
-1. `notes` field is present in the relevant SECTIONS entry (both `lesson.notes` and `cases[i].notes` are separate)
-2. The popup was opened **after** page load (it syncs via BroadcastChannel — if you open it before the deck loads, it may miss the first update; navigate once to sync)
-3. Both windows are in **the same browser** on the same machine (BroadcastChannel is intra-browser only; for cross-device use the `?notes` phone companion with cloud sync)
+- **Nothing opens:** the browser blocked the pop-up; the deck says so. Allow pop-ups for the page and press `N` again.
+- **"No notes on this slide":** `notes` is missing in that SECTIONS entry (`lesson.notes` and `cases[i].notes` are separate).
+- **"The deck window stopped answering":** the deck tab was closed or has crashed. Reload it and it comes back on the same slide; if you had to open it again, press `N` there for a new window.
+- **The laptop struggles:** turn **Previews** off in the presenter window. They are two more copies of the deck.
+- The window belongs to the deck that opened it, in the same browser. For a phone, start the deck with `python3 tools/present.py`.
+
+## Phone Remote Problems
+
+- **The phone cannot open the address:** the network keeps devices apart, or a firewall on the laptop blocks Python. Turn on the phone's hotspot, join it from the laptop, start `present.py` again and scan the new code.
+- **"Scan the code in the presenter window":** the phone has no key, or one from an earlier run. Scan the current code.
+- **No Phone button in the presenter window:** the deck was opened from a file or another server. Use the address `present.py` prints.
 
 ---
 

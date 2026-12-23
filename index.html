@@ -83,6 +83,12 @@ const BONUS = { year:'BONUS', title:'The Best XR Project\nIs the One You Don\u20
    The agenda lists SECTIONS itself (lesson.short), so it can't drift from the chapters. Open with the agenda,
    not a bio: put credentials in the chapter where they back up a point. Delete either object to drop its slide.
    Lint: python3 tools/lint_deck.py (warns when either is missing). Why: docs/wiki/02-content-authoring.md. */
+/* ── Length cuts (optional) ─────────────────────────────────────────────────────────────
+   One deck, several slots. The first cut is the default; ?cut=20 opens another; the presenter window can switch to a
+   shorter one while you talk. Mark what drops out with `only` on a chapter or a case (no `only` = in every cut):
+     { year:'CH 4', only:'40', lesson:{…}, cases:[…] }        { title:'Deep dive', only:['40','30'], … }
+   `secs` on a lesson or case is your own planned time for it; without it the plan is a word count of the notes.
+     Example:  const CUTS = [{ id:'40', label:'40 minutes', minutes:40 }, { id:'20', label:'20 minutes', minutes:20 }]; */
 const AGENDA = { title:'What We\u2019ll Cover', time:'20 minutes', questions:'Questions at the end',
   why:'If you\u2019re weighing an XR project, these ideas save you the most expensive mistakes \u2014 whether or not you ever hire a studio.' };
 const TAKEAWAYS = { title:'What to Remember',
@@ -206,7 +212,7 @@ body.shot-mode #counter,body.shot-mode #brand,body.shot-mode #step-indicator,bod
 .ag-t{font-size:clamp(1rem,calc(1.5*var(--vw)),1.45rem);font-weight:600;letter-spacing:.06em;line-height:1.3}
 .takeaway-list .ag-t{letter-spacing:0;font-weight:500}
 .agenda-why,.takeaway-action{margin:0 auto}
-@media (max-width:700px){.agenda-list{grid-template-columns:1fr}}
+@media (max-width:700px){body:not(.stage-on) .agenda-list{grid-template-columns:1fr}}
 .lesson-rule{width:64px;height:4px;border-radius:2px;background:var(--teal);margin:32px auto 0;opacity:.7}
 .lesson-tags{margin-top:18px;font-size:clamp(.6rem,calc(0.9*var(--vw)),.85rem);font-weight:500;letter-spacing:.15em;text-transform:uppercase;color:rgba(255,255,255,.18)}
 .accent-purple .ey-badge{color:var(--purple)}.accent-purple .lesson-rule{background:var(--purple)}
@@ -300,7 +306,7 @@ body[data-bg-style]:not([data-bg-style="none"]) .cfg-panel{background:rgba(8,10,
 body.presentation-mode #counter,body.presentation-mode #brand,body.presentation-mode #step-indicator,body.presentation-mode .nav-arrows,body.presentation-mode .nav-autoplay,body.presentation-mode #mobile-ui-toggle{opacity:.15}
 #mobile-ui-toggle{display:none;position:fixed;top:12px;right:12px;z-index:1001;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:rgba(255,255,255,.5);font-size:16px;cursor:pointer;backdrop-filter:blur(6px);align-items:center;justify-content:center}
 @media(max-width:900px),(pointer:coarse){#mobile-ui-toggle{display:flex}}
-body.presentation-mode #slide-grid,body.presentation-mode #slide-grid-zone,body.presentation-mode #anno-toggle,body.presentation-mode #move-toggle,body.presentation-mode #anno-panel,body.presentation-mode #move-hud,body.presentation-mode #anno-prompt,body.presentation-mode #search-overlay,body.presentation-mode #anim-scrub-bar{display:none!important}
+body.presentation-mode #slide-grid,body.presentation-mode #slide-grid-zone,body.presentation-mode #anno-toggle,body.presentation-mode #move-toggle,body.presentation-mode #anno-panel,body.presentation-mode #move-hud,body.presentation-mode #anno-prompt,body.presentation-mode #anim-scrub-bar{display:none!important}
 #anno-toggle,#move-toggle{position:fixed;top:24px;z-index:1000;border:1px solid rgba(0,212,255,.4);color:var(--teal);font-family:var(--font);font-size:.66rem;font-weight:600;letter-spacing:.15em;text-transform:uppercase;padding:8px 14px;border-radius:6px;cursor:pointer;backdrop-filter:blur(8px);transition:all .2s;background:rgba(0,212,255,.1)}
 #anno-toggle{left:24px}
 #move-toggle{left:148px;border-color:rgba(245,158,11,.4);color:var(--amber);background:rgba(245,158,11,.1)}
@@ -352,6 +358,14 @@ body.split-view #notes-drawer{transform:none!important;pointer-events:all;max-he
 body.split-view #brand{bottom:calc(calc(42*var(--vh)) + 6px)!important}
 body.split-view .nav-arrows{bottom:calc(calc(42*var(--vh)) + 4px)!important}
 /* === ?present MODE — single-window presenter (resizable slide + script ribbon) === */
+/* ── Stage safety: blackout curtain, resume pill, idle cursor ── */
+#sd-blank{position:fixed;inset:0;z-index:20000;display:none}
+#sd-blank.black{display:block;background:#000;cursor:none}#sd-blank.white{display:block;background:#fff;cursor:none}
+#sd-resume{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:9500;display:flex;align-items:stretch;border:1px solid rgba(255,255,255,.22);border-radius:8px;overflow:hidden;background:rgba(10,12,24,.94);font-family:var(--font);box-shadow:0 8px 28px rgba(0,0,0,.45)}
+#sd-resume button{border:0;background:none;color:#f0f4ff;font:600 .82rem var(--font);padding:11px 16px;cursor:pointer}#sd-resume button:hover,#sd-resume button:focus-visible{background:rgba(255,255,255,.1)}#sd-resume .no{border-left:1px solid rgba(255,255,255,.16);color:rgba(240,244,255,.6)}
+#sd-toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9600;max-width:min(560px,86vw);padding:12px 18px;border-radius:8px;border:1px solid rgba(255,255,255,.22);background:rgba(10,12,24,.96);color:#f0f4ff;font:500 .9rem/1.45 var(--font);opacity:0;pointer-events:none;transition:opacity .2s}#sd-toast.show{opacity:1}
+body.preview-mode #counter,body.preview-mode #brand,body.preview-mode #step-indicator,body.preview-mode .nav-arrows,body.preview-mode #mobile-ui-toggle,body.preview-mode #slide-grid-zone{display:none!important}
+body.cursor-idle,body.cursor-idle *{cursor:none!important}
 body.present-mode{--ribbon-vh:10;--present-scale:calc(1 - var(--ribbon-vh) * 0.01)}
 body.present-mode #deck{bottom:0}
 body.present-mode #deck>.slide{transform:scale(var(--present-scale));transform-origin:top center}
@@ -392,6 +406,9 @@ body.pr-dragging,body.pr-dragging *{user-select:none!important;-webkit-user-sele
 #export-modal .em-title{font-size:1.3rem;font-weight:700;margin-bottom:6px}
 #export-modal .em-sub{font-size:.72rem;color:var(--dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:28px}
 #export-modal .em-section{margin-bottom:20px}
+#export-modal .em-p{font-size:.82rem;line-height:1.55;color:rgba(240,244,255,.7)}
+#export-modal .em-dl{display:inline-block;margin:10px 0;color:var(--teal);font-weight:600;font-size:.9rem;text-decoration:underline}
+#export-modal .em-warn{margin-top:8px;color:var(--amber);line-height:1.5;word-break:break-all}
 #export-modal .em-section h4{font-size:.7rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--teal);margin-bottom:8px}
 #export-modal .em-check{display:flex;align-items:flex-start;gap:8px;font-size:.82rem;color:rgba(240,244,255,.7);line-height:1.5;margin-bottom:6px}
 #export-modal .em-check .em-box-icon{color:var(--dim);font-size:.9rem;flex-shrink:0}
@@ -1612,6 +1629,68 @@ function initS(){cv.width=innerWidth;cv.height=innerHeight;st=Array.from({length
 function drawS(){sc.clearRect(0,0,cv.width,cv.height);st.forEach(s=>{sc.beginPath();sc.arc(s.x,s.y,s.r,0,Math.PI*2);sc.fillStyle=`rgba(210,225,255,${s.o})`;sc.fill();s.o+=s.d;if(s.o<.04||s.o>.55)s.d*=-1});requestAnimationFrame(drawS)}
 initS();drawS();addEventListener('resize',initS);
 
+// =====================================================================
+// FEATURE: BUILT-IN QR CODES — sdQR('https://…') returns an SVG data: URI. No network, so a QR code on the closing
+// slide survives a dead venue connection. ISO/IEC 18004 byte mode, versions 1-40, error correction M (15%).
+// =====================================================================
+const sdQR=(function(){
+  // Error-correction words per block and block count for level M, by version (index 0 unused).
+  const ECW=[0,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28];
+  const BLK=[0,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49];
+  const MASK=[(x,y)=>(x+y)%2,(x,y)=>y%2,(x,y)=>x%3,(x,y)=>(x+y)%3,(x,y)=>((x/3|0)+(y/2|0))%2,(x,y)=>x*y%2+x*y%3,(x,y)=>(x*y%2+x*y%3)%2,(x,y)=>((x+y)%2+x*y%3)%2];
+  const rawBits=v=>{let r=(16*v+128)*v+64;if(v>1){const n=(v/7|0)+2;r-=(25*n-10)*n-55;if(v>6)r-=36;}return r;};
+  const capacity=v=>(rawBits(v)>>3)-ECW[v]*BLK[v];
+  const mul=(a,b)=>{let z=0;for(let i=7;i>=0;i--){z=(z<<1)^((z>>>7)*0x11D);z^=((b>>>i)&1)*a;}return z;};
+  function divisor(deg){const r=Array(deg).fill(0);r[deg-1]=1;let root=1;for(let i=0;i<deg;i++){for(let j=0;j<deg;j++){r[j]=mul(r[j],root);if(j+1<deg)r[j]^=r[j+1];}root=mul(root,2);}return r;}
+  function remainder(data,div){const r=div.map(()=>0);for(const b of data){const f=b^r.shift();r.push(0);div.forEach((c,i)=>r[i]^=mul(c,f));}return r;}
+  function aligns(v){if(v<2)return [];const n=(v/7|0)+2,step=v===32?26:Math.ceil((v*4+4)/(n*2-2))*2,out=[6];for(let p=v*4+10;out.length<n;p-=step)out.splice(1,0,p);return out;}
+  function matrix(text){
+    const bytes=[...new TextEncoder().encode(text)];let v=1;
+    while(v<=40&&4+(v<10?8:16)+bytes.length*8>capacity(v)*8)v++;
+    if(v>40)throw new Error('sdQR: '+bytes.length+' bytes is too long for a QR code');
+    const bits=[],put=(n,len)=>{for(let i=len-1;i>=0;i--)bits.push((n>>>i)&1);};
+    put(4,4);put(bytes.length,v<10?8:16);bytes.forEach(b=>put(b,8));
+    const cap=capacity(v)*8;put(0,Math.min(4,cap-bits.length));put(0,(8-bits.length%8)%8);
+    for(let p=0xEC;bits.length<cap;p^=0xEC^0x11)put(p,8);
+    const data=[];for(let i=0;i<bits.length;i+=8)data.push(parseInt(bits.slice(i,i+8).join(''),2));
+    // Split into blocks (short ones first), add error correction, interleave.
+    const nb=BLK[v],ec=ECW[v],raw=rawBits(v)>>3,nShort=nb-raw%nb,sLen=(raw/nb|0)-ec,div=divisor(ec),blocks=[];
+    for(let i=0,k=0;i<nb;i++){const d=data.slice(k,k+sLen+(i<nShort?0:1));k+=d.length;blocks.push({d,e:remainder(d,div)});}
+    const words=[];for(let i=0;i<=sLen;i++)blocks.forEach(b=>{if(i<b.d.length)words.push(b.d[i]);});for(let i=0;i<ec;i++)blocks.forEach(b=>words.push(b.e[i]));
+    const n=v*4+17,m=Array.from({length:n},()=>Array(n).fill(0)),fn=Array.from({length:n},()=>Array(n).fill(0));
+    const set=(x,y,d)=>{if(x>=0&&y>=0&&x<n&&y<n){m[y][x]=d?1:0;fn[y][x]=1;}};
+    for(let i=0;i<n;i++){set(6,i,i%2===0);set(i,6,i%2===0);}
+    for(const [cx,cy] of [[3,3],[n-4,3],[3,n-4]])for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const r=Math.max(Math.abs(dx),Math.abs(dy));set(cx+dx,cy+dy,r!==2&&r!==4);}
+    const al=aligns(v),last=al.length-1;
+    al.forEach((x,i)=>al.forEach((y,j)=>{if((i===0&&j===0)||(i===0&&j===last)||(i===last&&j===0))return;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(x+dx,y+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1);}));
+    const format=k=>{let r=k;for(let i=0;i<10;i++)r=(r<<1)^((r>>>9)*0x537);const b=(k<<10|r)^0x5412,g=i=>(b>>>i)&1;  // level M is 00, so the format word is just the mask
+      for(let i=0;i<=5;i++)set(8,i,g(i));set(8,7,g(6));set(8,8,g(7));set(7,8,g(8));for(let i=9;i<15;i++)set(14-i,8,g(i));
+      for(let i=0;i<8;i++)set(n-1-i,8,g(i));for(let i=8;i<15;i++)set(8,n-15+i,g(i));set(8,n-8,1);};
+    format(0);
+    if(v>6){let r=v;for(let i=0;i<12;i++)r=(r<<1)^((r>>>11)*0x1F25);const b=v<<12|r;for(let i=0;i<18;i++){const a=n-11+i%3,c=i/3|0;set(a,c,(b>>>i)&1);set(c,a,(b>>>i)&1);}}
+    let i=0;for(let r=n-1;r>=1;r-=2){if(r===6)r=5;for(let k=0;k<n;k++)for(let j=0;j<2;j++){const x=r-j,y=((r+1)&2)===0?n-1-k:k;if(!fn[y][x]&&i<words.length*8){m[y][x]=(words[i>>3]>>>(7-(i&7)))&1;i++;}}}
+    const flip=k=>{for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(!fn[y][x]&&MASK[k](x,y)===0)m[y][x]^=1;};
+    const penalty=()=>{let p=0,dark=0;
+      const line=get=>{let run=0,c=-1,s='';for(let a=0;a<n;a++){const b=get(a);s+=b;if(b===c){run++;if(run===5)p+=3;else if(run>5)p++;}else{c=b;run=1;}}
+        for(const f of ['10111010000','00001011101'])for(let q=s.indexOf(f);q>=0;q=s.indexOf(f,q+1))p+=40;};
+      for(let a=0;a<n;a++){line(x=>m[a][x]);line(y=>m[y][a]);}
+      for(let y=0;y<n;y++)for(let x=0;x<n;x++){dark+=m[y][x];if(x&&y&&m[y][x]===m[y-1][x]&&m[y][x]===m[y][x-1]&&m[y][x]===m[y-1][x-1])p+=3;}
+      return p+Math.floor(Math.abs(dark*20/(n*n)-10))*10;};
+    let best=0,low=Infinity;for(let k=0;k<8;k++){flip(k);format(k);const p=penalty();if(p<low){low=p;best=k;}flip(k);}
+    flip(best);format(best);return m;
+  }
+  // Four quiet modules all round (the standard's minimum): scanners need it when the card behind is dark.
+  function draw(text){const m=matrix(String(text)),n=m.length;let d='';m.forEach((row,y)=>row.forEach((c,x)=>{if(c)d+='M'+(x+4)+' '+(y+4)+'h1v1h-1z';}));
+    return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+(n+8)+' '+(n+8)+'" width="400" height="400" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h'+(n+8)+'v'+(n+8)+'H0z"/><path d="'+d+'"/></svg>');}
+  // A slide calls this while the deck is being built, so it must not throw: one over-long link would leave a talk with no slides.
+  function qr(text){try{return draw(text);}catch(e){console.error(e.message);
+    return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400"><path fill="#fff" d="M0 0h400v400H0z"/><text x="200" y="190" text-anchor="middle" font-family="sans-serif" font-size="34" fill="#b00020">Link too long<tspan x="200" dy="44">for a QR code</tspan></text></svg>');}}
+  qr.matrix=matrix;
+  // Slides written against api.qrserver.com (hand-made HTML, older decks) get the same code, drawn here.
+  qr.localize=root=>root.querySelectorAll('img[src*="api.qrserver.com"]').forEach(im=>{try{const d=new URL(im.src).searchParams.get('data');if(d)im.src=draw(d);}catch(e){/* leave it */}});
+  return qr;
+})();
+
 const deck=document.getElementById('deck'),allSlides=[],lessonIdxs=[];
 const slideSteps=new Map();
 
@@ -1620,7 +1699,7 @@ const _activeAudioCtxs=new Set();
 {const _OAC=window.AudioContext||window.webkitAudioContext;const _PAC=function(...a){const c=new _OAC(...a);_activeAudioCtxs.add(c);const oc=c.close.bind(c);c.close=function(){_activeAudioCtxs.delete(c);return oc();};return c;};_PAC.prototype=_OAC.prototype;window.AudioContext=_PAC;if(window.webkitAudioContext)window.webkitAudioContext=_PAC;}
 window._killAllSfx=function(){_activeAudioCtxs.forEach(c=>{try{c.close();}catch(e){}});_activeAudioCtxs.clear();_sfxCtx=null;(window._sfxKillHooks||[]).forEach(fn=>{try{fn();}catch(e){}});};window._sfxKillHooks=[];
 let _sfxCtx=null;
-function sfxCtx(){if(!_sfxCtx)_sfxCtx=new(window.AudioContext||window.webkitAudioContext)();if(_sfxCtx.state==='suspended')_sfxCtx.resume();return _sfxCtx;}
+function sfxCtx(){if(!_sfxCtx)_sfxCtx=new(window.AudioContext||window.webkitAudioContext)();if(_sfxCtx.state==='suspended')_sfxCtx.resume().catch(()=>{});return _sfxCtx;}
 function playWhoosh(){try{const c=sfxCtx(),t=c.currentTime;const bufLen=c.sampleRate*0.25;const buf=c.createBuffer(1,bufLen,c.sampleRate);const d=buf.getChannelData(0);for(let i=0;i<bufLen;i++)d[i]=Math.random()*2-1;const s=c.createBufferSource();s.buffer=buf;const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=900;bp.Q.value=0.6;const g=c.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.08,t+0.04);g.gain.exponentialRampToValueAtTime(0.001,t+0.22);s.connect(bp);bp.connect(g);g.connect(c.destination);s.start(t);s.stop(t+0.25);}catch(e){}}
 function playBing(){try{const c=sfxCtx(),t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.setValueAtTime(72,t);o.frequency.exponentialRampToValueAtTime(38,t+.18);o.connect(g);g.connect(c.destination);g.gain.setValueAtTime(.007,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.start(t);o.stop(t+.23);}catch(e){}}
 
@@ -1708,10 +1787,11 @@ function playBing(){try{const c=sfxCtx(),t=c.currentTime,o=c.createOscillator(),
     raf(fn){const g=gen;requestAnimationFrame(t=>{if(g===gen)fn(t);});},
     // fn(secondsSinceStart) every frame until it returns false or the clock stops; the basis for seekable live playback
     loop(fn){const g=gen;let t0=null;const tick=t=>{if(g!==gen)return;if(t0===null)t0=t;if(fn((t-t0)/1000)!==false)requestAnimationFrame(tick);};requestAnimationFrame(tick);},
+    pending(){return ts.size;},
     stop(){ts.forEach(clearTimeout);ts.clear();iv.forEach(clearInterval);iv.clear();gen++;}};}
   let _audio=null;
   // The deck's _killAllSfx() closes every AudioContext on slide change; hand out a fresh one after that.
-  function audio(){if(INSTANT)return null;try{if(!_audio||_audio.state==='closed')_audio=new(window.AudioContext||window.webkitAudioContext)();if(_audio.state==='suspended')_audio.resume();return _audio;}catch(e){return null;}}
+  function audio(){if(INSTANT)return null;try{if(!_audio||_audio.state==='closed')_audio=new(window.AudioContext||window.webkitAudioContext)();if(_audio.state==='suspended')_audio.resume().catch(()=>{});return _audio;}catch(e){return null;}}
   function call(r,fn,...a){const f=r.inst&&r.inst[fn];if(typeof f!=='function')return;try{return f.apply(r.inst,a);}catch(e){console.error('SD: '+r.id+'.'+fn+'() threw',e);}}
   function resolveSteps(def,c,props){const n=c.steps!=null?c.steps:(typeof def.steps==='function'?def.steps(props):def.steps);return Math.max(0,Math.floor(+n||0));}
   const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1731,9 +1811,19 @@ function playBing(){try{const c=sfxCtx(),t=c.currentTime,o=c.createOscillator(),
     const r={id,def,c,props,ctx,steps,inst:{},on:false,cur:0,frozen:false};recs.set(s,r);
     try{r.inst=def.frame?frameInstance(r):(def.render(s,props,ctx)||{});}catch(e){fail(s,`Module <code>${esc(id)}</code> failed to render: ${esc(e&&e.message||e)}`);r.inst={};}
     if(steps>0)slideSteps.set(s,{current:0,sdModule:id,reset(){},
-      steps:Array.from({length:steps},(_,i)=>()=>{if(r.frozen)return;if(!r.on)sync();r.cur=i+1;call(r,'step',i+1);})});
+      steps:Array.from({length:steps},(_,i)=>()=>{if(r.frozen)return;if(!r.on)sync();r.cur=i+1;r.snapped=false;call(r,'step',i+1);})});
   };
-  function enter(r){if(r.on||r.frozen)return;r.on=true;r.cur=0;r.ctx.clock.stop();call(r,'enter');}
+  function enter(r){if(r.on||r.frozen)return;r.on=true;r.cur=0;r.snapped=false;r.t0=performance.now();r.ctx.clock.stop();call(r,'enter');}
+  // Put an active module on step n as if every beat up to it had already played out: an instant enter, then n instant steps.
+  function replay(r,n){r.ctx.clock.stop();const i0=r.ctx.instant;r.ctx.instant=true;call(r,'leave');call(r,'enter');for(let i=1;i<=n;i++)call(r,'step',i);r.ctx.instant=i0;r.cur=n;r.snapped=true;}
+  SD.replay=function(sl,n){sync();const r=recs.get(sl);if(!r||!r.on||r.frozen)return false;replay(r,Math.max(0,Math.min(r.steps,n|0)));return true;};
+  // A forward press while a beat is still moving finishes that beat (same slide, same step); the next press moves on.
+  // Moving = the module still has timeouts queued, or its declared entry motion is not over. An idle loop never counts,
+  // and a beat is completed at most once, so a press can never be swallowed twice. Opt out: `complete:false` on the
+  // module, or ?beats=skip. Modules only: hand-written slideSteps have no end state the deck could jump to.
+  SD.beatPlaying=function(sl){const r=recs.get(sl);if(!r||!r.on||r.frozen||r.snapped||r.ctx.instant||r.def.complete===false)return false;
+    return r.ctx.clock.pending()>0||(r.cur===0&&performance.now()-r.t0<(+(sl.dataset.sdDuration||0))*1000);};
+  SD.completeCurrent=function(sl){if(!SD.beatPlaying(sl))return false;window._killAllSfx();return SD.replay(sl,recs.get(sl).cur);};
   function leave(r){if(!r.on)return;r.on=false;r.ctx.clock.stop();call(r,'leave');}
   // Final frame with every step applied: staticFrame() if the module has one, else an instant replay of every beat.
   function freeze(r){r.frozen=true;r.ctx.clock.stop();if(typeof r.inst.staticFrame==='function')call(r,'staticFrame');else{const i0=r.ctx.instant;r.ctx.instant=true;call(r,'enter');for(let i=1;i<=r.steps;i++)call(r,'step',i);r.ctx.instant=i0;}r.ctx.clock.stop();}
@@ -1762,7 +1852,8 @@ function playBing(){try{const c=sfxCtx(),t=c.currentTime,o=c.createOscillator(),
   addEventListener('message',e=>{const d=e.data;if(!d||d.sd!==MSG||d.type!=='ready')return;for(const r of recs.values())if(r.frameEl&&r.frameEl.contentWindow===e.source){r.frameReady(d);break;}});
   function frameInstance(r){
     const s=r.ctx.slide,def=r.def;
-    const src=def.base+def.frame+(EXPORT?'?static':'')+'#sdp='+encodeURIComponent(JSON.stringify(r.props));
+    const at=(window.SD_ASSET||(u=>u))(def.base+def.frame),bl=/^blob:/.test(at);  // blob: in a one-file export; a blob URL takes no ?query
+    const src=at+(EXPORT&&!bl?'?static':'')+(EXPORT&&bl?'#static&sdp=':'#sdp=')+encodeURIComponent(JSON.stringify(r.props));
     s.classList.add('layout-full');  // same box as an IFRAME: full slide, so looks style both identically
     s.innerHTML=`<div class="full-stage sd-frame-stage"></div>`;
     let ready=false,f=null;
@@ -1784,7 +1875,7 @@ function playBing(){try{const c=sfxCtx(),t=c.currentTime,o=c.createOscillator(),
       f.setAttribute('frameborder','0');f.setAttribute('scrolling','no');f.setAttribute('allow','autoplay');f.src=src;
       s.querySelector('.sd-frame-stage').appendChild(f);};
     if(!poster){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go,{once:true});else go();}
-    const post=m=>{if(!ready||!f||!f.contentWindow)return;f.contentWindow.postMessage(Object.assign({sd:MSG,v:1,instant:r.ctx.instant},m),'*');};
+    const post=m=>{if(!ready||!f||!f.contentWindow)return;f.contentWindow.postMessage(Object.assign({sd:MSG,v:1,instant:r.ctx.instant,live:!INSTANT},m),'*');};
     const sync=()=>{if(r.frozen){post({type:'static'});return;}if(r.on){post({type:'enter'});for(let i=1;i<=r.cur;i++)post({type:'step',n:i,instant:true});}else post({type:'leave'});};
     r.frameReady=d=>{ready=true;s.dataset.sdFrameSteps=d.steps|0;if(d.duration)s.dataset.sdDuration=d.duration;
       if((d.steps|0)!==r.steps)console.warn(`SD: ${r.id} frame reports ${d.steps|0} step(s) but the deck asks for ${r.steps}`);sync();};
@@ -1814,8 +1905,8 @@ SECTIONS.forEach((sec,si)=>{
   const ls=document.createElement('div');ls.className=`slide slide-lesson${ac}`;ls.dataset.type='lesson';ls.dataset.year=sec.year;ls.dataset.section=si;ls.dataset.ln=si+1;
   ls.innerHTML=`<div class="year-ghost">${sec.year}</div><div class="lesson-ey"><span class="ey-yr">${sec.year}</span><span class="ey-sep">&middot;</span><span class="ey-badge">${si+1} / ${SECTIONS.length}</span></div><h2 class="lesson-title">${sec.lesson.title}</h2><p class="lesson-tagline">${sec.lesson.tagline.replace(/<br><br>/g,'<br><span class="para-gap"></span>')}</p>${sec.lesson.tags?`<div class="lesson-tags">${sec.lesson.tags}</div>`:''}<div class="lesson-rule"></div>`;
   deck.appendChild(ls);allSlides.push(ls);lessonIdxs.push(allSlides.length-1);
-  sec.cases.forEach(c=>{
-    const s=document.createElement('div');s.className=`slide case-slide${ac}${c.layout?' layout-'+c.layout:''}${c.gridCover?' grid-cover':''}`;s.dataset.type='case';s.dataset.year=sec.year;s.dataset.section=si;
+  sec.cases.forEach((c,ci)=>{
+    const s=document.createElement('div');s.className=`slide case-slide${ac}${c.layout?' layout-'+c.layout:''}${c.gridCover?' grid-cover':''}`;s.dataset.type='case';s.dataset.year=sec.year;s.dataset.section=si;s.dataset.caseIndex=ci;
     // use: '<namespace>/<id>' — the slide is built by a slide module (slides/README.md)
     if(c.use){SD._build(s,c,sec);deck.appendChild(s);allSlides.push(s);return;}
     // layout: 'big' — full-slide statement text (bigText, optional title/subtitle/bigCaption)
@@ -1858,8 +1949,7 @@ SECTIONS.forEach((sec,si)=>{
         items=c.placedItems.map(it=>{
           const st=`style="left:${it.x}%;top:${it.y}%;width:${it.w}%;height:${it.h}%"`;
           if(it.type==='qr-card'){
-            const qrSrc='https://api.qrserver.com/v1/create-qr-code/?size=200x200&data='+encodeURIComponent(it.url||'');
-            return `<div class="placed-item placed-qr" ${st}><div class="qr-card placed-qr-card"><img src="${qrSrc}" alt="QR"><div class="qr-label">${it.label||''}</div>${it.year?`<div class="qr-badge b-teal">${it.year}</div>`:''}</div></div>`;
+            return `<div class="placed-item placed-qr" ${st}><div class="qr-card placed-qr-card"><img src="${sdQR(it.url||'')}" alt="QR code: ${String(it.url||'').replace(/"/g,'&quot;')}"><div class="qr-label">${it.label||''}</div>${it.year?`<div class="qr-badge b-teal">${it.year}</div>`:''}</div></div>`;
           }
           if(it.type==='arrow'){
             return `<div class="placed-item placed-arrow" ${st}><svg viewBox="0 0 60 40" preserveAspectRatio="none"><path d="M5,20 L50,20 M40,8 L50,20 L40,32" stroke="rgba(245,158,11,.85)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
@@ -1962,11 +2052,12 @@ deck.appendChild(bon);allSlides.push(bon);
   let isDragging=false,prevMouse={x:0,y:0},autoRotate=true,resumeTimer;
   async function init(){
     if(running)return;
-    const THREE=await import('three');
+    let THREE;try{THREE=await import('three');}catch(e){console.warn('3D monocle skipped: Three.js did not load (no internet?).');return;}
+    if(running||!bon.classList.contains('active'))return;  // left, or came back, while it was loading
+    try{renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});}catch(e){console.warn('3D monocle skipped: this browser has no WebGL.');return;}
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(40,1,0.1,100);
     camera.position.set(0,0,8);
-    renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
     renderer.setSize(600,600);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
     // Lights
@@ -2062,25 +2153,72 @@ deck.appendChild(tk);allSlides.push(tk);}
 const cls=document.createElement('div');cls.className='slide';cls.dataset.type='close';
 cls.innerHTML=`<div class="close-ey">Thank You</div><h2 class="close-title">Let\u2019s Talk.</h2><p class="close-sub">Thinking spatially?</p>
 <div class="contact-row"><div class="contact-pill"><span class="lbl">Web</span>example.com</div><div class="contact-pill"><span class="lbl">Email</span>hi@example.com</div></div>
-<div class="close-qr-row"><div class="qr-card"><img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=https://github.com/ibrews/spatial-deck" alt="QR"><div class="qr-label">Spatial Deck</div><div class="qr-badge b-teal">Fork it! Ship your own deck!</div></div></div>
+<div class="close-qr-row"><div class="qr-card"><img src="${sdQR('https://github.com/ibrews/spatial-deck')}" alt="QR code: github.com/ibrews/spatial-deck"><div class="qr-label">Spatial Deck</div><div class="qr-badge b-teal">Fork it! Ship your own deck!</div></div></div>
 <div style="position:absolute;bottom:clamp(30px,calc(4*var(--vh)),60px);left:50%;transform:translateX(-50%);opacity:.35;z-index:2"><svg width="200" height="40" viewBox="0 0 869 175" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M266.385 134.295L264.681 136H249.34L247.635 134.295L239.113 112.137L235.704 110.432H193.09L189.681 112.137L181.159 134.295L179.454 136H164.114L162.409 134.295V117.25L201.613 18.3878L203.318 16.6833H225.476L227.181 18.3878L266.385 117.25V134.295ZM230.59 88.2733L215.249 47.3647H213.545L198.204 88.2733L199.909 89.9778H228.886L230.59 88.2733ZM346.604 52.4783V127.477C346.604 158.159 327.854 171.795 303.991 171.795C283.537 171.795 269.901 161.568 268.196 146.227L269.901 144.523H290.355L292.059 146.227C293.764 149.636 297.173 151.341 303.991 151.341C315.923 151.341 322.741 144.523 322.741 129.182H321.036C321.036 129.182 314.218 137.705 298.878 137.705C278.423 137.705 261.378 120.659 261.378 93.3869C261.378 66.1145 278.423 49.0692 298.878 49.0692C314.218 49.0692 321.036 57.5919 321.036 57.5919H322.741L324.445 52.4783L326.15 50.7738H344.9L346.604 52.4783ZM285.241 93.3869C285.241 107.023 290.355 117.25 303.991 117.25C317.627 117.25 322.741 107.023 322.741 93.3869C322.741 79.7507 317.627 69.5235 303.991 69.5235C290.355 69.5235 285.241 79.7507 285.241 93.3869ZM378.964 35.433L377.259 37.1376H356.805L355.1 35.433V18.3878L356.805 16.6833H377.259L378.964 18.3878V35.433ZM378.964 134.295L377.259 136H356.805L355.1 134.295V52.4783L356.805 50.7738H377.259L378.964 52.4783V134.295ZM411.31 134.295L409.605 136H389.151L387.446 134.295V18.3878L389.151 16.6833H409.605L411.31 18.3878V134.295ZM496.496 93.3869V100.205L494.791 101.91H441.951L440.247 103.614C440.247 107.023 443.656 117.25 457.292 117.25C462.405 117.25 467.519 115.546 469.223 112.137L470.928 110.432H491.382L493.087 112.137C491.382 122.364 482.86 137.705 457.292 137.705C428.315 137.705 414.679 117.25 414.679 93.3869C414.679 69.5235 428.315 49.0692 455.587 49.0692C482.86 49.0692 496.496 69.5235 496.496 93.3869ZM469.223 84.8643L470.928 83.1597C470.928 81.4552 469.223 69.5235 455.587 69.5235C441.951 69.5235 440.247 81.4552 440.247 83.1597L441.951 84.8643H469.223ZM615.779 134.295L614.075 136H537.371L535.667 134.295V18.3878L537.371 16.6833H557.825L559.53 18.3878V113.841L561.234 115.546H614.075L615.779 117.25V134.295ZM687.249 93.3869V100.205L685.545 101.91H632.705L631 103.614C631 107.023 634.409 117.25 648.045 117.25C653.159 117.25 658.273 115.546 659.977 112.137L661.682 110.432H682.136L683.84 112.137C682.136 122.364 673.613 137.705 648.045 137.705C619.068 137.705 605.432 117.25 605.432 93.3869C605.432 69.5235 619.068 49.0692 646.341 49.0692C673.613 49.0692 687.249 69.5235 687.249 93.3869ZM659.977 84.8643L661.682 83.1597C661.682 81.4552 659.977 69.5235 646.341 69.5235C632.705 69.5235 631 81.4552 631 83.1597L632.705 84.8643H659.977ZM770.778 134.295L769.073 136H748.619L746.914 134.295V84.8643C746.914 76.3416 743.505 69.5235 733.278 69.5235C721.347 69.5235 714.528 76.3416 714.528 91.6824V134.295L712.824 136H692.37L690.665 134.295V52.4783L692.37 50.7738H711.119L712.824 52.4783L714.528 57.5919H716.233C719.642 54.1828 726.46 49.0692 738.392 49.0692C758.846 49.0692 770.778 62.7054 770.778 83.1597V134.295ZM847.495 110.432C847.495 124.068 837.268 137.705 809.995 137.705C786.132 137.705 772.496 125.773 772.496 108.728L774.2 107.023H794.654L796.359 108.728C796.359 115.546 801.473 117.25 809.995 117.25C818.518 117.25 823.631 115.546 823.631 110.432C823.631 103.614 816.813 103.614 806.586 101.91C796.359 100.205 774.2 95.0914 774.2 74.6371C774.2 61.0009 784.427 49.0692 809.995 49.0692C830.449 49.0692 845.79 57.5919 845.79 74.6371L844.086 76.3416H823.631L821.927 74.6371C821.927 71.2281 818.518 69.5235 809.995 69.5235C801.473 69.5235 798.064 71.2281 798.064 76.3416C798.064 83.1597 808.291 83.1597 818.518 84.8643C828.745 86.5688 847.495 89.9778 847.495 110.432Z" fill="white"/><circle cx="71" cy="73" r="60" stroke="white" stroke-width="8" fill="none"/><line x1="115" y1="117" x2="142" y2="155" stroke="white" stroke-width="8" stroke-linecap="round"/></svg></div>`;
 deck.appendChild(cls);allSlides.push(cls);
+sdQR.localize(deck);
 
 SD._wire();
 // Navigation
 let current=1,total=allSlides.length,direction=1;
 function nextVisible(f,d){let i=f;for(let n=0;n<total;n++){i=(i+d+total)%total;if(allSlides[i].dataset.hidden!=='1')return i;}return f;}
-function goTo(n,fwd){if(n<0||n>=total||n===current)return;window._killAllSfx();const dir=fwd!==undefined?fwd:n>current;direction=dir?1:-1;if(window._verticalMode){const prev=allSlides[current];if(prev)prev.classList.remove('active');current=n;_primeSlideMedia(n);const next=allSlides[current];next.classList.add('active');try{next.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){next.scrollIntoView();}updateHUD();updateHash();if(typeof gridEnsureSlide==='function')gridEnsureSlide();if(window.kfOnSlideEnter)window.kfOnSlideEnter();return;}const trans=(window._sdCfg||JSON.parse(localStorage.getItem('sd-cfg')||'{}')).transition||'slide';const prev=allSlides[current];prev.classList.remove('active');if(trans==='none'){prev.style.animation='';}else{let exitAnim;if(trans==='fade')exitAnim='fadeOut';else if(trans==='zoom')exitAnim=dir?'zoomOutFwd':'zoomOutBwd';else exitAnim=dir?'slideOutFwd':'slideOutBwd';prev.style.animation=exitAnim+' .4s ease forwards';setTimeout(()=>{prev.style.animation='';},450);}current=n;_primeSlideMedia(n);const next=allSlides[current];next.classList.add('active');if(trans==='none'){next.style.animation='';}else{let enterAnim;if(trans==='fade')enterAnim='fadeIn';else if(trans==='zoom')enterAnim=dir?'zoomInFwd':'zoomInBwd';else enterAnim=dir?'slideInFwd':'slideInBwd';next.style.animation=enterAnim+' .4s ease forwards';setTimeout(()=>{next.style.animation='';},450);}updateHUD();updateHash();playWhoosh();if(typeof gridEnsureSlide==='function')gridEnsureSlide();if(window.kfOnSlideEnter)window.kfOnSlideEnter();}
-function goNext(){goTo(nextVisible(current,1),true);}
-function goPrev(){goTo(nextVisible(current,-1),false);}
-function advanceStep(){const ss=slideSteps.get(allSlides[current]);if(ss&&ss.current<ss.steps.length){ss.steps[ss.current]();ss.current++;updateStepIndicator();return true;}return false;}
+// =====================================================================
+// FEATURE: CUTS — one deck, several lengths. CUTS names them; `only` on a chapter or a case says which cuts it belongs to.
+// ?cut=<id> picks one, and the presenter window can switch while you talk: that only touches slides you have not reached.
+// =====================================================================
+const _cuts=typeof CUTS!=='undefined'&&Array.isArray(CUTS)?CUTS.filter(c=>c&&c.id!=null).map(c=>({...c,id:String(c.id),label:String(c.label||c.id)})):[];
+let _cut=_cuts.length?_cuts[0].id:'',_cutMin=0;
+const _caseOf=sl=>{const s=SECTIONS[+sl.dataset.section];return s&&sl.dataset.type==='case'?s.cases[+sl.dataset.caseIndex]:null;};
+function _slideIn(i,id){const sl=allSlides[i],s=SECTIONS[+sl.dataset.section];if(!s||(sl.dataset.type!=='lesson'&&sl.dataset.type!=='case'))return true;
+  const ok=o=>o==null||[].concat(o).map(String).includes(id);return ok(s.only)&&ok(_caseOf(sl)?.only);}
+// Chapters the audience will see, in order: what the agenda, the map and the "Third: …" signposts count.
+function _liveSections(){const on=new Set();allSlides.forEach(s=>{if(s.dataset.hidden!=='1'&&(s.dataset.type==='lesson'||s.dataset.type==='case'))on.add(+s.dataset.section);});return SECTIONS.map((_,i)=>i).filter(i=>on.has(i));}
+function applyCut(id,all){const c=_cuts.find(x=>x.id===String(id));if(!c)return false;const live=!!_talkStartTime&&!all;_cut=c.id;
+  allSlides.forEach((s,i)=>{if(live&&i<=current)return;const out=!_slideIn(i,c.id);
+    if(out&&s.dataset.hidden!=='1'){s.dataset.hidden='1';s.dataset.cut='1';}else if(!out&&s.dataset.cut==='1'){delete s.dataset.hidden;delete s.dataset.cut;}});
+  if(!live)_cutMin=+c.minutes||0;  // a switch in mid-talk shortens the talk, not the slot you were given
+  _syncSections();if(typeof stageChanged==='function'&&window._sdBooted)stageChanged();return true;}
+function toggleSkip(i){const s=allSlides[i];if(!s||i===current||s.dataset.type==='settings')return;if(s.dataset.hidden==='1'){delete s.dataset.hidden;delete s.dataset.cut;}else s.dataset.hidden='1';_syncSections();stageChanged();}
+function _syncSections(){const on=_liveSections(),ag=deck.querySelector('.slide-agenda');
+  if(ag&&_cuts.length){[...ag.querySelectorAll('.agenda-list li')].forEach((li,i)=>{const k=on.indexOf(i);li.style.display=k<0?'none':'';li.querySelector('.ag-n').textContent=String(k+1).padStart(2,'0');});
+    ag.querySelector('.agenda-list').style.setProperty('--ag-cols',on.length<=5?Math.max(1,on.length):Math.ceil(on.length/2));
+    const t=ag.querySelector('.ey-badge');if(t&&_cutMin)t.textContent=_cutMin+' minutes';}
+  if(typeof MSEC!=='undefined'&&MSEC.join()!==on.join()){MSEC=on;mapDone=false;}}
+if(_cuts.length){const q=new URLSearchParams(location.search).get('cut');
+  if(q&&!_cuts.some(c=>c.id===q))console.warn('?cut='+q+' is not one of this deck\u2019s cuts: '+_cuts.map(c=>c.id).join(', '));
+  SECTIONS.forEach((s,i)=>[s,...(s.cases||[])].forEach(x=>[].concat(x.only??[]).forEach(o=>{if(!_cuts.some(c=>c.id===String(o)))console.warn('chapter '+i+': only names an unknown cut "'+o+'"');})));}
+
+const transitionTimers=new WeakMap();
+function setTransition(slide,name){
+  clearTimeout(transitionTimers.get(slide));
+  slide.style.animation=name?name+' .4s ease forwards':'';
+  if(name)transitionTimers.set(slide,setTimeout(()=>{slide.style.animation='';transitionTimers.delete(slide);},450));
+}
+function goTo(n,fwd){if(!Number.isInteger(n)||n<0||n>=total||n===current)return;window._killAllSfx();{const f=document.activeElement;if(f&&allSlides[current].contains(f))f.blur();}/* a field or frame focused on the slide you leave would go on swallowing every key */const dir=fwd!==undefined?fwd:n>current;direction=dir?1:-1;if(window._verticalMode){const prev=allSlides[current];if(prev)prev.classList.remove('active');current=n;_primeSlideMedia(n);const next=allSlides[current];next.classList.add('active');try{next.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){next.scrollIntoView();}updateHUD();updateHash();if(typeof gridEnsureSlide==='function')gridEnsureSlide();if(window.kfOnSlideEnter)window.kfOnSlideEnter();return;}const trans=(window._sdCfg||JSON.parse(localStorage.getItem('sd-cfg')||'{}')).transition||'slide';const prev=allSlides[current];prev.classList.remove('active');if(trans==='none'){setTransition(prev,'');}else{let exitAnim;if(trans==='fade')exitAnim='fadeOut';else if(trans==='zoom')exitAnim=dir?'zoomOutFwd':'zoomOutBwd';else exitAnim=dir?'slideOutFwd':'slideOutBwd';setTransition(prev,exitAnim);}current=n;_primeSlideMedia(n);const next=allSlides[current];next.classList.add('active');if(trans==='none'){setTransition(next,'');}else{let enterAnim;if(trans==='fade')enterAnim='fadeIn';else if(trans==='zoom')enterAnim=dir?'zoomInFwd':'zoomInBwd';else enterAnim=dir?'slideInFwd':'slideInBwd';setTransition(next,enterAnim);}updateHUD();updateHash();playWhoosh();if(typeof gridEnsureSlide==='function')gridEnsureSlide();if(window.kfOnSlideEnter)window.kfOnSlideEnter();}
+// The deck holds at both ends: one click too many after the last slide must not throw the cover back on the screen.
+// ?loop (kiosk) wraps, and so does autoplay.
+function _hold(d){window._sdHeld=d;if(typeof annoToast==='function'&&!document.body.classList.contains('presentation-mode'))annoToast(d>0?'Last slide':'First slide');if(typeof stageChanged==='function')stageChanged();}
+function goNext(){const n=nextVisible(current,1);if(n<=current&&!window._loopDeck)return _hold(1);goTo(n,true);}
+function goPrev(){const n=nextVisible(current,-1);if(n>=current&&!window._loopDeck)return _hold(-1);goTo(n,false);}
+// A step that throws still counts as taken: otherwise every later press retries it and the deck is stuck on this slide.
+function advanceStep(){const ss=slideSteps.get(allSlides[current]);if(ss&&ss.current<ss.steps.length){try{ss.steps[ss.current]();}catch(e){console.error('Step '+(ss.current+1)+' on slide '+current+' threw',e);}ss.current++;updateStepIndicator();if(typeof stageChanged==='function')stageChanged();return true;}return false;}
+// Put the active slide on step k without replaying its motion (resume after a reload, step back). A module can always do
+// it; hand-written steps need a reset() to go backward.
+function showStep(k){const sl=allSlides[current],ss=slideSteps.get(sl);if(!ss)return false;k=Math.max(0,Math.min(ss.steps.length,k|0));
+  if(ss.sdModule){if(!SD.replay(sl,k))return false;ss.current=k;}
+  else{if(k<ss.current){if(typeof ss.reset!=='function')return false;try{ss.reset();}catch(e){}ss.current=0;}while(ss.current<k){try{ss.steps[ss.current]();}catch(e){}ss.current++;}}
+  updateStepIndicator();if(typeof stageChanged==='function')stageChanged();return true;}
+// Every human "next" (key, clicker, tap, double-click, button, phone) comes through forward(), every "back" through backward().
+function forward(){if(window._arrowSubstep!==false){if(!window._skipBeats&&SD.completeCurrent(allSlides[current])){window._hidePlaying();return;}if(advanceStep())return;}goNext();}
+function backward(){const ss=slideSteps.get(allSlides[current]);if(window._arrowSubstep!==false&&ss&&ss.current>0&&showStep(ss.current-1))return;goPrev();}
+
 function updateStepIndicator(){const el=document.getElementById('step-indicator');const ss=slideSteps.get(allSlides[current]);el.textContent=(ss&&ss.current<ss.steps.length)?`Step ${ss.current+1}/${ss.steps.length}`:'';}
 function updateHUD(){document.getElementById('counter').textContent=`${String(current).padStart(2,'0')} / ${String(total-1).padStart(2,'0')}`;updateStepIndicator();buildGrid();}
 function _primeSlideMedia(n){const cur=allSlides[n];if(cur)cur.querySelectorAll('video').forEach(v=>{v.preload='auto';try{v.load();}catch(_){}});[n-1,n+1].forEach(ni=>{if(ni<0||ni>=allSlides.length)return;const ns=allSlides[ni];if(ns)ns.querySelectorAll('video').forEach(v=>{if(v.preload==='none'){v.preload='metadata';try{v.load();}catch(_){}}});});}
-function updateHash(){if(current>0)location.hash=current;else if(location.hash)location.hash='0';}
-function goToFromHash(){const raw=location.hash.replace('#','');if(raw==='00'||raw==='0'){goTo(0);return;}const h=parseInt(raw);if(h>=0&&h<total)goTo(h);}
-document.getElementById('btn-next').addEventListener('click',()=>{if(window._arrowSubstep!==false&&advanceStep())return;goNext();});
-document.getElementById('btn-prev').addEventListener('click',goPrev);
+function updateHash(){const hash='#'+current;if(location.hash!==hash)history.replaceState(history.state,'',hash);}
+function goToFromHash(){const raw=location.hash.slice(1);if(/^\d+$/.test(raw)&&Number(raw)<total)goTo(Number(raw));}
+document.getElementById('btn-next').addEventListener('click',()=>forward());
+document.getElementById('btn-prev').addEventListener('click',()=>backward());
 // A link inside a slide opens its URL; it must not also advance the deck.
 document.addEventListener('click',e=>{if(e.target.closest('a.deck-link,a.deck-link-inline'))e.stopPropagation();},true);
 // ── Playing indicator + Autoplay ──
@@ -2088,32 +2226,35 @@ const _navSpinner=document.getElementById('nav-playing');
 let _playingTimer=null;
 window._showPlaying=function(ms){if(_playingTimer)clearTimeout(_playingTimer);_navSpinner.classList.add('active');_playingTimer=setTimeout(()=>{_navSpinner.classList.remove('active');_playingTimer=null;},ms);};
 window._hidePlaying=function(){if(_playingTimer){clearTimeout(_playingTimer);_playingTimer=null;}_navSpinner.classList.remove('active');};
-{const _og=goTo;goTo=function(n){window._hidePlaying();_og(n);const t=allSlides[current]?.dataset.type;const sd=slideSteps.get(allSlides[current]);const hasSteps=sd&&sd.steps.length>0;if(hasSteps){try{sd.reset&&sd.reset();}catch(e){}sd.current=0;}if(t==='map')window._showPlaying(6000);else if(hasSteps)window._showPlaying(2000);else if(t==='case'||t==='lesson')window._showPlaying(2500);};
+{const _og=goTo;goTo=function(n,fwd){if(!Number.isInteger(n)||n<0||n>=total||n===current)return;window._hidePlaying();_og(n,fwd);const t=allSlides[current]?.dataset.type;const sd=slideSteps.get(allSlides[current]);const hasSteps=sd&&sd.steps.length>0;if(hasSteps){try{sd.reset&&sd.reset();}catch(e){}sd.current=0;}if(t==='map')window._showPlaying(6000);else if(hasSteps)window._showPlaying(2000);else if(t==='case'||t==='lesson')window._showPlaying(2500);};
 const _oa=advanceStep;advanceStep=function(){const r=_oa();if(r)window._showPlaying(3000);else window._hidePlaying();return r;};}
 let _apt=null;const _apc=document.getElementById('autoplay-cb');
 function _apTick(){if(!_apc.checked)return;if(!advanceStep()){const n=nextVisible(current,1);if(n>=0)goTo(n);else{_apc.checked=false;return;}}const t=allSlides[current]?.dataset.type;_apt=setTimeout(_apTick,t==='lesson'||t==='bonus'?8000:t==='case'?12000:6000);}
 _apc.addEventListener('change',()=>{if(_apc.checked)_apTick();else if(_apt){clearTimeout(_apt);_apt=null;}});
 document.addEventListener('keydown',e=>{
-  if(e.target.closest('#search-input,#anno-text,[contenteditable]'))return;
-  if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();if(window._arrowSubstep!==false&&advanceStep())return;goNext();}
-  if(e.key==='ArrowLeft'||e.key==='PageUp'||e.key==='Backspace'){e.preventDefault();goPrev();}
+  if(e.defaultPrevented||e.target.closest('input,textarea,select,[contenteditable]'))return;
+  if(e.key===' '&&e.target.closest('button,a[href]'))return;
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='f'){e.preventDefault();openSearch();return;}
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.shiftKey&&window._activeCycler&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){
+    e.preventDefault();e.key==='ArrowRight'?window._activeCycler.next():window._activeCycler.prev();return;
+  }
+  if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();forward();}
+  if(e.key==='ArrowLeft'||e.key==='PageUp'||e.key==='Backspace'){e.preventDefault();backward();}
   if(e.key==='Home'){e.preventDefault();goTo(1);}
-  if(e.key==='End'){e.preventDefault();goTo(total-1);}
-  if(e.shiftKey&&e.key==='ArrowRight'&&window._activeCycler){e.preventDefault();window._activeCycler.next();}
-  if(e.shiftKey&&e.key==='ArrowLeft'&&window._activeCycler){e.preventDefault();window._activeCycler.prev();}
+  if(e.key==='End'){e.preventDefault();const n=nextVisible(0,-1);if(n>0)goTo(n);}
   if((e.key==='h'||e.key==='H')&&!e.target.closest('input,textarea,[contenteditable]')){e.preventDefault();document.body.classList.toggle('presentation-mode');_mobileBtn();}
-  if((e.key==='/'||(e.metaKey&&e.key==='f')||(e.ctrlKey&&e.key==='f'))&&!e.target.closest('input,textarea')){e.preventDefault();openSearch();}
+  if(e.key==='/'){e.preventDefault();openSearch();}
 });
 let touchX=0,touchY=0,touchT=0,lastTapT=0,wasPinch=false;
 document.addEventListener('touchstart',e=>{if(document.body.classList.contains('notes-mode'))return;if(e.touches.length>1){wasPinch=true;return;}touchX=e.touches[0].clientX;touchY=e.touches[0].clientY;touchT=Date.now();},{passive:true});
-document.addEventListener('touchend',e=>{if(document.body.classList.contains('notes-mode'))return;if(e.target.closest&&e.target.closest('a.deck-link,a.deck-link-inline'))return;if(wasPinch){if(e.touches.length===0)wasPinch=false;return;}const dx=e.changedTouches[0].clientX-touchX;const dy=e.changedTouches[0].clientY-touchY;const dt=Date.now()-touchT;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)){lastTapT=0;dx<0?(window._arrowSubstep!==false&&advanceStep()?0:goNext()):goPrev();}else if(Math.abs(dx)<15&&Math.abs(dy)<15&&dt<300){if(window._arrowSubstep!==false&&advanceStep())return;goNext();}},{passive:true});
+document.addEventListener('touchend',e=>{if(document.body.classList.contains('notes-mode'))return;if(e.target.closest&&e.target.closest('a,button,input,textarea,select,label,[contenteditable]'))return;if(wasPinch){if(e.touches.length===0)wasPinch=false;return;}const dx=e.changedTouches[0].clientX-touchX;const dy=e.changedTouches[0].clientY-touchY;const dt=Date.now()-touchT;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)){lastTapT=0;dx<0?forward():backward();}else if(Math.abs(dx)<15&&Math.abs(dy)<15&&dt<300)forward();},{passive:true});
 // Double-click (desktop): advance substep or next event — same as arrow/tap
 document.addEventListener('dblclick',e=>{
   if(window._moveMode)return;
   if(document.body.classList.contains('notes-mode'))return;
   if(e.target.closest('#btn-prev,#btn-next,#move-hud,#anno-panel,#anim-scrub-bar,#slide-grid,#slide-grid-zone,#move-toggle,#anno-toggle,#mobile-ui-toggle'))return;
-  if(window._arrowSubstep!==false&&advanceStep())return;
-  goNext();
+  forward();
 });
 addEventListener('hashchange',goToFromHash);
 // Vertical Scroll Mode — IntersectionObserver tracks the most-visible slide while user scrolls
@@ -2127,6 +2268,8 @@ addEventListener('hashchange',goToFromHash);
 })();
 const _params=new URLSearchParams(location.search);
 const _paramMode=_params.has('edit')?'edit':_params.has('view')?'view':null;
+window._previewMode=_params.get('preview');  // ?preview=live|next: a silent copy inside the presenter window
+window._loopDeck=_params.has('loop');window._skipBeats=_params.get('beats')==='skip';
 const _wantLandscape=_params.has('landscape');
 const _isMobile=window.matchMedia('(max-width:900px),(pointer:coarse)').matches;
 const _startInPres=_paramMode==='edit'?false:true;
@@ -2139,7 +2282,7 @@ if(_wantLandscape){const lo=document.createElement('div');lo.id='landscape-promp
 // (Mobile-landscape viewport override removed: the fixed 16:9 stage now scales every slide to fit any viewport.)
 
 // Slide grid
-function buildGrid(){const g=document.getElementById('slide-grid');g.innerHTML='';allSlides.forEach((s,i)=>{const t=document.createElement('div');const ty=s.dataset.type||'slide';let c='sg-thumb';if(i===current)c+=' active';if(s.dataset.hidden==='1')c+=' slide-hidden';if(ty==='bonus')c+=' sg-bonus';t.className=c;const lb=ty==='lesson'?(s.dataset.ln?`L${s.dataset.ln}`:'LESSON'):ty==='case'?`${s.dataset.year}`:ty.toUpperCase();t.innerHTML=`<span class="sg-num">${String(i).padStart(2,'0')}</span><span class="sg-label">${lb}</span>`;t.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey){s.dataset.hidden=s.dataset.hidden==='1'?'':'1';buildGrid();return;}goTo(i);});g.appendChild(t);});const a=g.querySelector('.active');if(a)a.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});}
+function buildGrid(){const g=document.getElementById('slide-grid');g.innerHTML='';allSlides.forEach((s,i)=>{const t=document.createElement('div');const ty=s.dataset.type||'slide';let c='sg-thumb';if(i===current)c+=' active';if(s.dataset.hidden==='1')c+=' slide-hidden';if(ty==='bonus')c+=' sg-bonus';t.className=c;const lb=ty==='lesson'?(s.dataset.ln?`L${s.dataset.ln}`:'LESSON'):ty==='case'?`${s.dataset.year}`:ty.toUpperCase();t.innerHTML=`<span class="sg-num">${String(i).padStart(2,'0')}</span><span class="sg-label">${lb}</span>`;t.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey){s.dataset.hidden=s.dataset.hidden==='1'?'':'1';buildGrid();if(typeof stageChanged==='function')stageChanged();return;}goTo(i);});g.appendChild(t);});const a=g.querySelector('.active');if(a)a.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});}
 const gridZone=document.getElementById('slide-grid-zone'),gridEl=document.getElementById('slide-grid');let gridTimer=null;
 gridZone.addEventListener('mouseenter',()=>{clearTimeout(gridTimer);gridEl.classList.add('visible');});
 gridEl.addEventListener('mouseenter',()=>{clearTimeout(gridTimer);gridEl.classList.add('visible');});
@@ -2160,21 +2303,21 @@ function navSR(d){const it=[...document.querySelectorAll('.sr')];if(!it.length)r
 function buildMediaCycler(sl,items,opts){const{imageDuration=6000,enterDur=700,revealDur=1600,exitDur=500,portrait=false}=opts||{};const mount=sl.querySelector('.media-cycler-mount');if(!mount)return;let CW=portrait?338:800,CH=portrait?600:500;const canvas=document.createElement('canvas');canvas.width=CW;canvas.height=CH;canvas.style.cssText='width:100%;height:auto;display:block;border-radius:18px;';mount.appendChild(canvas);const ctx=canvas.getContext('2d');const off=document.createElement('canvas'),offCtx=off.getContext('2d');
 function adaptCanvas(s){const sw=s.naturalWidth||s.videoWidth||0,sh=s.naturalHeight||s.videoHeight||0;if(sw>0&&sh>0){const nCH=Math.round(CW*sh/sw);if(nCH!==CH){CH=nCH;canvas.width=CW;canvas.height=CH;}}}
 const sources=items.map(it=>{if(it.type==='video'){const v=document.createElement('video');v.src=it.src;v.muted=true;v.loop=!!it.loop;v.preload='none';v.playsInline=true;v.style.display='none';document.body.appendChild(v);return v;}else if(it.type==='gradient'){const c=document.createElement('canvas');c.width=CW;c.height=CH;const g=c.getContext('2d');const grd=g.createLinearGradient(0,0,CW,CH);grd.addColorStop(0,it.color1||'rgba(0,212,255,.15)');grd.addColorStop(1,it.color2||'rgba(124,58,237,.15)');g.fillStyle=grd;g.fillRect(0,0,CW,CH);g.fillStyle='rgba(255,255,255,.06)';g.font='bold 14px sans-serif';g.textAlign='center';g.fillText(it.label||'IMAGE',CW/2,CH/2);const img=new Image();img.src=c.toDataURL();return img;}else{const img=new Image();img.crossOrigin='anonymous';img.src=it.src;return img;}});
-let idx=0,phase='entering',phaseStart=0,pulseAlpha=0,rafId=null,videoEnded=false,manualMode=false;
-function goN(){const s=sources[idx];if(s.tagName==='VIDEO'){s.pause();s.currentTime=0;videoEnded=false;}playBing();idx=(idx+1)%sources.length;phase='entering';phaseStart=0;canvas.style.transform='translateX(50%)';manualMode=true;}
-function goP(){const s=sources[idx];if(s.tagName==='VIDEO'){s.pause();s.currentTime=0;videoEnded=false;}playBing();idx=(idx-1+sources.length)%sources.length;phase='entering';phaseStart=0;canvas.style.transform='translateX(-50%)';manualMode=true;}
+let idx=0,phase='entering',phaseStart=0,pulseAlpha=0,rafId=null,manualMode=false;
+function goN(){const s=sources[idx];if(s.tagName==='VIDEO'){s.pause();s.currentTime=0;}playBing();idx=(idx+1)%sources.length;phase='entering';phaseStart=0;canvas.style.transform='translateX(50%)';manualMode=true;}
+function goP(){const s=sources[idx];if(s.tagName==='VIDEO'){s.pause();s.currentTime=0;}playBing();idx=(idx-1+sources.length)%sources.length;phase='entering';phaseStart=0;canvas.style.transform='translateX(-50%)';manualMode=true;}
 const api={next:goN,prev:goP};
 function eo3(k){return 1-Math.pow(1-k,3);}function ei2(k){return k*k;}
 function covR(sw,sh){const sc=Math.max(CW/sw,CH/sh);const dw=sw*sc,dh=sh*sc;return{dx:(CW-dw)/2,dy:(CH-dh)/2,dw,dh};}
 function drawPx(src,ps,fH){const sw=src.naturalWidth||src.videoWidth||CW,sh=src.naturalHeight||src.videoHeight||CH;const{dx,dy,dw,dh}=covR(sw,sh);ctx.clearRect(0,0,CW,CH);if(fH){ctx.save();ctx.scale(-1,1);ctx.translate(-CW,0);}if(ps<=1.2){ctx.imageSmoothingEnabled=true;ctx.drawImage(src,dx,dy,dw,dh);}else{const bw=Math.max(1,Math.round(dw/ps)),bh=Math.max(1,Math.round(dh/ps));off.width=bw;off.height=bh;offCtx.drawImage(src,0,0,bw,bh);ctx.imageSmoothingEnabled=false;ctx.drawImage(off,dx,dy,dw,dh);}if(fH)ctx.restore();}
 function tick(now){if(!phaseStart)phaseStart=now;const el=now-phaseStart;const src=sources[idx];ctx.clearRect(0,0,CW,CH);const fl=items[idx]?.flipH||false;
 switch(phase){case 'entering':{adaptCanvas(src);const k=Math.min(1,el/enterDur);canvas.style.transform=`translateX(${((1-eo3(k))*50).toFixed(2)}%)`;drawPx(src,32,fl);if(k>=1){canvas.style.transform='';phase='revealing';phaseStart=now;pulseAlpha=0;}break;}
-case 'revealing':{const k=Math.min(1,el/revealDur);drawPx(src,Math.pow(2,(1-k)*5),fl);if(k>=1&&pulseAlpha===0){pulseAlpha=.5;phase='holding';phaseStart=now;if(src.tagName==='VIDEO'){videoEnded=false;src.currentTime=0;src.play().catch(()=>{});src.addEventListener('ended',()=>{videoEnded=true;},{once:true});}}break;}
-case 'holding':{drawPx(src,1,fl);if(pulseAlpha>0){ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=`rgba(255,255,255,${pulseAlpha.toFixed(3)})`;ctx.fillRect(0,0,CW,CH);ctx.restore();pulseAlpha=Math.max(0,pulseAlpha-.022);}if(items.length===1&&pulseAlpha<=0){if(src.tagName==='VIDEO'){if(!src.loop)src.loop=true;}else{drawPx(src,1,fl);return;}}const isV=src.tagName==='VIDEO';if(manualMode&&isV&&videoEnded){videoEnded=false;src.currentTime=0;src.play().catch(()=>{});src.addEventListener('ended',()=>{videoEnded=true;},{once:true});}const done=!manualMode&&(isV?videoEnded:el>=(window._globalImageDuration||imageDuration));if(done){if(isV){src.pause();src.currentTime=0;}playBing();phase='exiting';phaseStart=now;}break;}
+case 'revealing':{const k=Math.min(1,el/revealDur);drawPx(src,Math.pow(2,(1-k)*5),fl);if(k>=1&&pulseAlpha===0){pulseAlpha=.5;phase='holding';phaseStart=now;if(src.tagName==='VIDEO'){src.currentTime=0;src.play().catch(()=>{});}}break;}
+case 'holding':{drawPx(src,1,fl);if(pulseAlpha>0){ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=`rgba(255,255,255,${pulseAlpha.toFixed(3)})`;ctx.fillRect(0,0,CW,CH);ctx.restore();pulseAlpha=Math.max(0,pulseAlpha-.022);}if(items.length===1&&pulseAlpha<=0){if(src.tagName==='VIDEO'){if(!src.loop)src.loop=true;}else{drawPx(src,1,fl);return;}}const isV=src.tagName==='VIDEO';if(manualMode&&isV&&src.ended){src.currentTime=0;src.play().catch(()=>{});}const done=!manualMode&&(isV?src.ended:el>=(window._globalImageDuration||imageDuration));if(done){if(isV){src.pause();src.currentTime=0;}playBing();phase='exiting';phaseStart=now;}break;}
 case 'exiting':{const k=Math.min(1,el/exitDur);canvas.style.transform=`translateX(${(-ei2(k)*110).toFixed(2)}%)`;drawPx(src,Math.pow(2,k*5),fl);if(k>=1){canvas.style.transform='translateX(50%)';idx=(idx+1)%sources.length;phase='entering';phaseStart=now;}break;}}
 rafId=requestAnimationFrame(tick);}
 function start(){if(!rafId){phaseStart=0;rafId=requestAnimationFrame(tick);}}
-function stop(){if(rafId){cancelAnimationFrame(rafId);rafId=null;}canvas.style.transform='';const cur=sources[idx];if(cur?.tagName==='VIDEO'){cur.pause();cur.currentTime=0;}idx=0;phase='entering';phaseStart=0;pulseAlpha=0;videoEnded=false;}
+function stop(){if(rafId){cancelAnimationFrame(rafId);rafId=null;}canvas.style.transform='';const cur=sources[idx];if(cur?.tagName==='VIDEO'){cur.pause();cur.currentTime=0;}idx=0;phase='entering';phaseStart=0;pulseAlpha=0;}
 new MutationObserver(()=>{if(sl.classList.contains('active')){window._activeCycler=api;start();}else{if(window._activeCycler===api)window._activeCycler=null;manualMode=false;stop();}}).observe(sl,{attributes:true,attributeFilter:['class']});
 if(sl.classList.contains('active')){window._activeCycler=api;start();}}
 
@@ -2183,11 +2326,10 @@ allSlides.forEach(sl=>{if(sl.dataset.type!=='case')return;const mount=sl.querySe
 
 // Map constellation
 let mapDone=false;const LSHORT=SECTIONS.map(s=>s.lesson.short||s.lesson.title.split('\n')[0]);
-const MX=500,MY=290,MR=200,SDEG=90,STEP=360/SECTIONS.length;
-function mPos(i){const a=(SDEG+i*STEP)*Math.PI/180;return{x:MX+MR*Math.cos(a),y:MY+MR*Math.sin(a)};}
-const CL=[];for(let i=0;i<SECTIONS.length;i++)CL.push([i,(i+2)%SECTIONS.length]);
-const CA=mPos(SECTIONS.length-1),CB={x:MX+MR*1.35,y:MY+MR*0.85};
-function startMap(){if(mapDone)return;mapDone=true;const svg=document.getElementById('map-svg');svg.innerHTML='';const CIRC=2*Math.PI*MR;
+const MX=500,MY=290,MR=200,SDEG=90;let MSEC=SECTIONS.map((_,i)=>i);  // chapters on the map; a cut drops some
+function mPos(i){const a=(SDEG+i*360/(MSEC.length||1))*Math.PI/180;return{x:MX+MR*Math.cos(a),y:MY+MR*Math.sin(a)};}
+const CB={x:MX+MR*1.35,y:MY+MR*0.85};
+function startMap(){if(mapDone)return;mapDone=true;const svg=document.getElementById('map-svg');svg.innerHTML='';const CIRC=2*Math.PI*MR,N=MSEC.length,CL=MSEC.map((_,i)=>[i,(i+2)%N]),CA=mPos(N-1);
 const defs=svgE('defs');const f=svgE('filter',{id:'gl',x:'-40%',y:'-40%',width:'180%',height:'180%'});f.appendChild(svgE('feGaussianBlur',{stdDeviation:'3',result:'b'}));const mg=svgE('feMerge');mg.appendChild(svgE('feMergeNode',{in:'b'}));mg.appendChild(svgE('feMergeNode',{in:'SourceGraphic'}));f.appendChild(mg);defs.appendChild(f);svg.appendChild(defs);
 svg.appendChild(svgE('circle',{cx:MX,cy:MY,r:MR,fill:'none',stroke:'rgba(0,212,255,.12)','stroke-width':'1.5'}));
 CL.forEach(([a,b])=>{const pa=mPos(a),pb=mPos(b);const l=svgE('line',{x1:pa.x,y1:pa.y,x2:pb.x,y2:pb.y,stroke:'rgba(0,212,255,.10)','stroke-width':'0.7',opacity:'0'});l.style.transition='opacity .6s';svg.appendChild(l);setTimeout(()=>l.setAttribute('opacity','1'),1800+a*200);});
@@ -2195,7 +2337,7 @@ const ring=svgE('circle',{cx:MX,cy:MY,r:MR,fill:'none',stroke:'rgba(0,212,255,.8
 const rs=performance.now();(function ar(now){const k=Math.min(1,(now-rs)/2200);const e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;ring.setAttribute('stroke-dashoffset',CIRC*(1-e));if(k<1)requestAnimationFrame(ar);})(rs);
 const cc={x:(CA.x+CB.x)/2+30,y:(CA.y+CB.y)/2+20};const cord=svgE('path',{d:`M${CA.x} ${CA.y} Q${cc.x} ${cc.y} ${CB.x} ${CB.y}`,fill:'none',stroke:'rgba(245,158,11,.55)','stroke-width':'1.8','stroke-dasharray':'200','stroke-dashoffset':'200','stroke-linecap':'round',filter:'url(#gl)'});svg.appendChild(cord);
 setTimeout(()=>{const t0=performance.now();(function ac(now){const k=Math.min(1,(now-t0)/800);cord.setAttribute('stroke-dashoffset',200*(1-k));if(k<1)requestAnimationFrame(ac);})(t0);},2400);
-for(let i=0;i<SECTIONS.length;i++){const p=mPos(i),dx=p.x-MX,dy=p.y-MY,len=Math.hypot(dx,dy),ld=34,lx=p.x+(dx/len)*ld,ly=p.y+(dy/len)*ld;const anc=p.x>MX+20?'start':p.x<MX-20?'end':'middle';const g=svgE('g',{opacity:'0',style:'cursor:pointer'});g.style.transition='opacity .4s';g.appendChild(svgE('circle',{cx:p.x,cy:p.y,r:'16',fill:'rgba(0,212,255,.02)',stroke:'rgba(0,212,255,.08)','stroke-width':'0.5'}));g.appendChild(svgE('circle',{cx:p.x,cy:p.y,r:'4.5',fill:'rgba(0,212,255,.15)',stroke:'rgba(0,212,255,.65)','stroke-width':'1.5'}));const yr=svgE('text',{x:lx,y:ly,'text-anchor':anc,fill:'rgba(0,212,255,.8)','font-family':'Space Grotesk,sans-serif','font-size':'10.5','font-weight':'600','letter-spacing':'1.2'});yr.textContent=SECTIONS[i].year;g.appendChild(yr);const tl=svgE('text',{x:lx,y:ly+14,'text-anchor':anc,fill:'rgba(255,255,255,.4)','font-family':'Space Grotesk,sans-serif','font-size':'7','font-weight':'500','letter-spacing':'1'});tl.textContent=LSHORT[i];g.appendChild(tl);g.addEventListener('click',()=>{if(window._moveMode)return;let li=lessonIdxs[i];if(li===undefined){const found=allSlides.findIndex(sl=>sl.dataset.type==='case'&&sl.dataset.section===String(i));if(found>=0)li=found;}if(li!==undefined)goTo(li);});svg.appendChild(g);setTimeout(()=>g.setAttribute('opacity','1'),600+i*300);}
+for(let j=0;j<N;j++){const i=MSEC[j],p=mPos(j),dx=p.x-MX,dy=p.y-MY,len=Math.hypot(dx,dy),ld=34,lx=p.x+(dx/len)*ld,ly=p.y+(dy/len)*ld;const anc=p.x>MX+20?'start':p.x<MX-20?'end':'middle';const g=svgE('g',{opacity:'0',style:'cursor:pointer'});g.style.transition='opacity .4s';g.appendChild(svgE('circle',{cx:p.x,cy:p.y,r:'16',fill:'rgba(0,212,255,.02)',stroke:'rgba(0,212,255,.08)','stroke-width':'0.5'}));g.appendChild(svgE('circle',{cx:p.x,cy:p.y,r:'4.5',fill:'rgba(0,212,255,.15)',stroke:'rgba(0,212,255,.65)','stroke-width':'1.5'}));const yr=svgE('text',{x:lx,y:ly,'text-anchor':anc,fill:'rgba(0,212,255,.8)','font-family':'Space Grotesk,sans-serif','font-size':'10.5','font-weight':'600','letter-spacing':'1.2'});yr.textContent=SECTIONS[i].year;g.appendChild(yr);const tl=svgE('text',{x:lx,y:ly+14,'text-anchor':anc,fill:'rgba(255,255,255,.4)','font-family':'Space Grotesk,sans-serif','font-size':'7','font-weight':'500','letter-spacing':'1'});tl.textContent=LSHORT[i];g.appendChild(tl);g.addEventListener('click',()=>{if(window._moveMode)return;let li=lessonIdxs[i];if(li===undefined){const found=allSlides.findIndex(sl=>sl.dataset.type==='case'&&sl.dataset.section===String(i));if(found>=0)li=found;}if(li!==undefined)goTo(li);});svg.appendChild(g);setTimeout(()=>g.setAttribute('opacity','1'),600+i*300);}
 const bg=svgE('g',{opacity:'0',style:'cursor:pointer'});bg.style.transition='opacity .4s';bg.appendChild(svgE('circle',{cx:CB.x,cy:CB.y,r:'6',fill:'rgba(245,158,11,.3)',stroke:'rgba(245,158,11,.7)','stroke-width':'1.5'}));const bl=svgE('text',{x:CB.x+14,y:CB.y+4,fill:'rgba(245,158,11,.8)','font-family':'Space Grotesk,sans-serif','font-size':'10','font-weight':'600','letter-spacing':'1'});bl.textContent=String(BONUS.year).toUpperCase()==='BONUS'?'BONUS':BONUS.year+' BONUS';bg.appendChild(bl);bg.addEventListener('click',()=>{if(window._moveMode)return;const bi=allSlides.findIndex(s=>s.dataset.type==='bonus');if(bi>=0)goTo(bi);});svg.appendChild(bg);setTimeout(()=>bg.setAttribute('opacity','1'),3200);
 const ct=svgE('text',{x:MX,y:MY-10,'text-anchor':'middle',fill:'rgba(255,255,255,.12)','font-family':'Space Grotesk,sans-serif','font-size':'14','font-weight':'600','letter-spacing':'4'});ct.textContent='IS XR RIGHT';svg.appendChild(ct);const ct2=svgE('text',{x:MX,y:MY+12,'text-anchor':'middle',fill:'rgba(255,255,255,.08)','font-family':'Space Grotesk,sans-serif','font-size':'10','font-weight':'500','letter-spacing':'2'});ct2.textContent='FOR YOUR PROJECT?';svg.appendChild(ct2);}
 new MutationObserver(()=>{if(mapS.classList.contains('active'))startMap();}).observe(mapS,{attributes:true,attributeFilter:['class']});
@@ -2321,7 +2463,7 @@ function _settingsCardHTML(){
 function aRender(){const list=document.getElementById('anno-list');const items=aL();const card=_settingsCardHTML();if(!items.length){list.innerHTML=card+(card?'':'<div id="anno-empty">No annotations yet.</div>');return;}list.innerHTML=card+items.map((a,i)=>`<div class="anno-item"><span class="anno-rm" data-i="${i}">&times;</span><div class="anno-meta">${a.context||''} &middot; <code>${a.selector}</code></div>${a.position?'<div class="anno-meta" style="color:var(--amber)">'+a.position+'</div>':''}${a.transform?'<div class="anno-meta" style="color:var(--purple)">'+a.transform+'</div>':''}<div>${a.text.replace(/</g,'&lt;')}</div></div>`).join('');list.querySelectorAll('.anno-rm').forEach(b=>b.addEventListener('click',e=>{const i=+e.target.dataset.i;const arr=aL();arr.splice(i,1);aS(arr);aRender();}));}
 function annoToggle(on){annoMode=on===undefined?!annoMode:on;document.body.classList.toggle('annotate-mode',annoMode);document.getElementById('anno-toggle').classList.toggle('active',annoMode);document.getElementById('anno-toggle').textContent=annoMode?'Exit Annotate':'Annotate';document.getElementById('anno-panel').classList.toggle('visible',annoMode);if(annoMode)aRender();if(!annoMode)document.getElementById('anno-prompt').classList.remove('visible');}
 document.getElementById('anno-toggle').addEventListener('click',()=>annoToggle());
-document.addEventListener('keydown',e=>{if((e.key==='a'||e.key==='A')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)&&!document.activeElement?.isContentEditable){e.preventDefault();annoToggle();}});
+document.addEventListener('keydown',e=>{if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&(e.key==='a'||e.key==='A')&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)&&!document.activeElement?.isContentEditable){e.preventDefault();annoToggle();}});
 document.addEventListener('click',e=>{if(!annoMode)return;if(e.target.closest('#anno-toggle,#anno-panel,#anno-prompt,#anno-toast,.align-grid'))return;e.preventDefault();e.stopPropagation();pendingTarget=e.target;const sl=e.target.closest('.slide');let posInfo='';if(sl){const r=sl.getBoundingClientRect();const pctL=((e.clientX-r.left)/r.width*100).toFixed(1);const pctT=((e.clientY-r.top)/r.height*100).toFixed(1);const idx=[...document.querySelectorAll('#deck > .slide')].indexOf(sl);const ty=sl.dataset.type||'?',yr=sl.dataset.year||'';const gridVis=sl.querySelector('.align-grid');let zone='';if(gridVis){const col=Math.min(3,Math.floor((e.clientX-r.left)/r.width*4));const row=Math.min(2,Math.floor((e.clientY-r.top)/r.height*3));zone=' Zone: '+String.fromCharCode(65+row)+(col+1);}posInfo=`POSITION: left:${pctL}%, top:${pctT}% (on slide #${idx+1}, type: ${ty}${yr?', year: '+yr:''})${zone}`;}window._pendingPosInfo=posInfo;const tgt=document.getElementById('anno-target-text');const ctxLine=(aCtx(e.target)||'')+' > '+aSel(e.target);tgt.textContent=posInfo?posInfo+' · '+ctxLine:ctxLine;const pr=document.getElementById('anno-prompt');pr.style.left=Math.min(e.clientX+10,innerWidth-300)+'px';pr.style.top=Math.min(e.clientY+10,innerHeight-200)+'px';pr.classList.add('visible');document.getElementById('anno-text').value='';setTimeout(()=>document.getElementById('anno-text').focus(),50);},true);
 document.getElementById('anno-cancel').addEventListener('click',()=>{document.getElementById('anno-prompt').classList.remove('visible');pendingTarget=null;});
 document.getElementById('anno-save').addEventListener('click',()=>{const text=document.getElementById('anno-text').value.trim();if(!text||!pendingTarget)return;const arr=aL();const ctx=aCtx(pendingTarget)||(allSlides[current]?aCtx(allSlides[current]):'');const entry={selector:aSel(pendingTarget),context:ctx,text,timestamp:new Date().toISOString()};if(window._pendingPosInfo)entry.position=window._pendingPosInfo;if(window._lastTransformInfo){entry.transform=window._lastTransformInfo;window._lastTransformInfo='';}arr.push(entry);aS(arr);document.getElementById('anno-prompt').classList.remove('visible');pendingTarget=null;window._pendingPosInfo='';aRender();annoToast('Saved');});
@@ -2378,7 +2520,7 @@ function mmToggle(on){window._moveMode=on===undefined?!window._moveMode:on;if(wi
 document.getElementById('move-toggle').addEventListener('click',()=>mmToggle());
 document.getElementById('move-undo').addEventListener('click',mUndo);
 document.getElementById('move-redo').addEventListener('click',mRedo);
-document.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)||document.activeElement?.isContentEditable)return;if(e.key==='m'||e.key==='M'){e.preventDefault();mmToggle();return;}if((e.metaKey||e.ctrlKey)&&(e.key==='z'||e.key==='Z')){e.preventDefault();e.shiftKey?mRedo():mUndo();}});
+document.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)||document.activeElement?.isContentEditable)return;if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&(e.key==='m'||e.key==='M')){e.preventDefault();mmToggle();return;}if((e.metaKey||e.ctrlKey)&&(e.key==='z'||e.key==='Z')){e.preventDefault();e.shiftKey?mRedo():mUndo();}});
 document.addEventListener('click',e=>{if(!window._moveMode)return;const a=e.target.closest('a');if(a&&!a.closest('#move-hud,#anno-panel,#anim-scrub-bar')){e.preventDefault();e.stopPropagation();}},true);
 // Text editing
 let editEl=null;
@@ -2433,7 +2575,6 @@ function getGridZone(sl,clientX,clientY){const r=sl.getBoundingClientRect();cons
 // =====================================================================
 // FEATURE: SPEAKER NOTES SYSTEM
 // =====================================================================
-const _notesCh=new BroadcastChannel('spatial-deck');
 let _notesWin=null,_notesDrawerOpen=false,_talkStartTime=null,_firstAdvance=false;
 let _lastVibMinute=-1,_lastVibTenSec=-1;
 
@@ -2442,25 +2583,26 @@ function getSlideNotes(idx){
   const sl=allSlides[idx];if(!sl)return'';
   const ty=sl.dataset.type,si=+sl.dataset.section;
   // Numbered signpost + a breath before every section (speech coaching: numerical transitions, pause between sections)
-  if(ty==='lesson'&&SECTIONS[si]){const cue=`Signpost: "${ORDINALS[si]||'Next'}: ${_secLabel(SECTIONS[si])}." Breathe before you start.`;const n=SECTIONS[si].lesson.notes||'';return n?cue+'\n\n'+n:cue;}
+  if(ty==='lesson'&&SECTIONS[si]){const cue=`Signpost: "${ORDINALS[_liveSections().indexOf(si)]||'Next'}: ${_secLabel(SECTIONS[si])}." Breathe before you start.`;const n=SECTIONS[si].lesson.notes||'';return n?cue+'\n\n'+n:cue;}
   if(ty==='case'&&SECTIONS[si]){
-    // figure out which case within the section
-    let caseIdx=0;for(let j=lessonIdxs[si]+1;j<idx;j++){if(allSlides[j]?.dataset.type==='case')caseIdx++;}
-    return SECTIONS[si].cases[caseIdx]?.notes||'';
+    return SECTIONS[si].cases[sl.dataset.caseIndex]?.notes||'';
   }
   if(ty==='bonus')return'Bonus lesson: rally the audience. This is the call to action. Build energy and end strong.';
   if(ty==='cover')return'Welcome the audience. Wait for stragglers. Say the title, then go straight to the agenda: no bio. Mention your credentials later, in the chapter where they back up a point.';
-  if(ty==='agenda')return(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.notes)||('Tell them what you\u2019ll tell them: '+SECTIONS.map((s,i)=>(ORDINALS[i]||'Then')+', '+_secLabel(s)).join('; ')+'.'+(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.time?' It takes '+AGENDA.time+'.':'')+(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.questions?' '+AGENDA.questions+'.':'')+' Then tell them why it\u2019s worth their time'+(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.why?': '+AGENDA.why:'.')+' Pause before the first chapter.');
+  if(ty==='agenda')return(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.notes)||('Tell them what you\u2019ll tell them: '+_liveSections().map((s,i)=>(ORDINALS[i]||'Then')+', '+_secLabel(SECTIONS[s])).join('; ')+'.'+(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.time?' It takes '+AGENDA.time+'.':'')+(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.questions?' '+AGENDA.questions+'.':'')+' Then tell them why it\u2019s worth their time'+(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.why?': '+AGENDA.why:'.')+' Pause before the first chapter.');
   if(ty==='takeaways')return(typeof TAKEAWAYS!=='undefined'&&TAKEAWAYS&&TAKEAWAYS.notes)||'Tell them what you told them: only these points, then the one action. Slow down; this is what they\u2019ll repeat to someone tomorrow.';
   if(ty==='close')return'Thank the audience. Point to the QR codes. Open for questions; the threads you left open on purpose are the ones you want them to ask about.';
   if(ty==='map')return'The constellation map is a visual summary of the journey. Let it breathe for a moment before moving on.';
   if(ty==='settings')return'Settings slide. Not shown to the audience during presentation mode.';
   return'';
 }
+function _plainTitle(h){const d=document.createElement('template');d.innerHTML=h.replace(/<br\s*\/?>/gi,' ');return d.content.textContent.replace(/\s+/g,' ').trim();}
 function getSlideTitle(idx){
   const sl=allSlides[idx];if(!sl)return'';
   const el=sl.querySelector('.lesson-title,.case-title,.talk-title,.close-title,.cfg-title,.map-label');
-  return el?el.textContent.replace(/\n/g,' '):'Slide '+(idx+1);
+  if(!el){if(sl.dataset.sdMod){const c=SECTIONS[+sl.dataset.section]?.cases?.[+sl.dataset.caseIndex],h=sl.querySelector('h1,h2');const t=(c&&(c.title||c.props?.title))||(h&&h.innerHTML);
+      return t?_plainTitle(String(t)):sl.dataset.sdMod.split('/').pop().replace(/-/g,' ').replace(/^./,x=>x.toUpperCase());}return'Slide '+idx;}
+  return el.querySelector&&el.querySelector('br')?_plainTitle(el.innerHTML):el.textContent.replace(/\n/g,' ');
 }
 
 // Toggle inline notes drawer (Shift+N)
@@ -2474,62 +2616,291 @@ function updateNotesDrawer(){
   body.textContent=getSlideNotes(current)||'(no notes for this slide)';
 }
 
-// Presenter popup (N key)
+// ── Presenter window (N) ──
+// A second window with the live slide, the next click, notes and the clock. It holds no deck of its own: the shell below is
+// written into a popup and talks to the deck over postMessage, which also works from file:// and survives a deck reload
+// (the window says hello every second and the reloaded deck picks it up again). The two previews are this same file
+// opened with ?preview.
+//   window → deck  {sdc:1, type:'hello'} | {sdc:1, type:'cmd', cmd, arg}
+//   deck → window  {sdc:1, type:'deck', slides:[…]} (once per window, and when hidden slides change) | {sdc:1, type:'state', …}
+const _targetKey='sd-target:'+location.pathname;
+let _planCache=null,_sentDeck='';
+// Planned seconds per slide. Taken from the notes at a fixed 150 wpm, so the plan does not drift while you talk.
+function talkPlan(){if(_planCache)return _planCache;const w=window._adaptiveWpm;window._adaptiveWpm=null;const p=_planPick(),k=p?slideKeys():null;
+  _planCache=allSlides.map((_,i)=>p&&p.secs[k[i]]>0&&allSlides[i].dataset.type!=='close'?Math.round(p.secs[k[i]]):_notesPlan(i));window._adaptiveWpm=w;return _planCache;}
+// Your own `secs` for a slide, else the estimate from its notes.
+function _notesPlan(i){const s=allSlides[i],x=s.dataset.type==='lesson'?SECTIONS[+s.dataset.section]?.lesson:s.dataset.type==='agenda'?AGENDA:s.dataset.type==='takeaways'?TAKEAWAYS:_caseOf(s);return x&&+x.secs>0?+x.secs:estimateSlideDuration(i);}
+// ── Rehearsals ──
+// While the clock runs, every slide's real time is written down, so the plan can come from how you actually talk instead of
+// a word count. Runs stay in this browser (sd-runs:<path>, newest first). Slides are keyed by type and title, not number,
+// so a run still lines up after you add or move slides.
+const _runsKey='sd-runs:'+location.pathname,_planKey='sd-plan:'+location.pathname,RUNS_MAX=12;
+let _run=null;
+function slideKeys(){const n={};return allSlides.map((s,i)=>{const k=(s.dataset.type||'')+':'+getSlideTitle(i).replace(/\s+/g,' ').trim();n[k]=(n[k]||0)+1;return n[k]>1?k+' #'+n[k]:k;});}
+function readRuns(){try{const r=JSON.parse(localStorage.getItem(_runsKey)||'[]');return Array.isArray(r)?r.filter(x=>x&&x.id&&x.secs):[];}catch(e){return[];}}
+function _writeRuns(r){try{localStorage.setItem(_runsKey,JSON.stringify(r.slice(0,RUNS_MAX)));}catch(e){}}
+function markRun(){if(!_stageMode)return;if(!_talkStartTime){_run=null;return;}
+  const el=talkElapsed(),keys=markRun.k&&markRun.n===total?markRun.k:(markRun.n=total,markRun.k=slideKeys());
+  if(!_run)_run={id:Date.now(),el,at:keys[current],secs:{},target:talkTarget(),cut:_cut};
+  const d=el-_run.el;if(d>0)_run.secs[_run.at]=(_run.secs[_run.at]||0)+d;_run.el=el;_run.at=keys[current];_run.target=talkTarget();_run.cut=_cut;
+  // Under a minute is somebody checking the slides, not a rehearsal.
+  if(el>=60&&Object.keys(_run.secs).length>=3)_writeRuns([_run,...readRuns().filter(r=>r.id!==_run.id)]);}
+document.addEventListener('sd:stage',markRun);setInterval(()=>{if(_talkStartTime&&!_talkPausedAt)markRun();},5000);
+function _planPick(){try{const p=JSON.parse(localStorage.getItem(_planKey)||'null');return p&&p.secs?p:null;}catch(e){return null;}}
+function planFrom(id){const r=id&&readRuns().find(x=>x.id===+id);try{r?localStorage.setItem(_planKey,JSON.stringify({id:r.id,secs:r.secs})):localStorage.removeItem(_planKey);}catch(e){}talkPlanReset();stageChanged();}
+// Time on the closing slide is Q&A, so a run ends when you get there.
+function runReport(){const keys=slideKeys(),p=_planPick(),plan=talkPlan(),notes=allSlides.map((_,i)=>_notesPlan(i)),q=i=>allSlides[i].dataset.type==='close';
+  return{sdc:1,type:'runs',planId:p?p.id:0,cut:_cut,slides:allSlides.map((s,i)=>({i,title:getSlideTitle(i),key:keys[i],hidden:s.dataset.hidden==='1',qa:q(i),plan:plan[i],notes:notes[i]})),
+    runs:readRuns().map(r=>({id:r.id,target:r.target,cut:r.cut||'',secs:r.secs,live:!!_run&&_run.id===r.id,total:Object.entries(r.secs).reduce((a,[k,v])=>a+(k.startsWith('close:')?0:v),0)}))};}
+function talkPlanReset(){_planCache=null;_sentDeck='';}
+// Slot length in seconds: what you set in the presenter window, else the cut's minutes, else AGENDA.time, else none.
+function talkTarget(){try{const v=localStorage.getItem(_targetKey);if(v!==null)return Math.max(0,+v||0);}catch(e){}
+  if(_cutMin)return _cutMin*60;
+  const m=typeof AGENDA!=='undefined'&&AGENDA&&/(\d+(?:\.\d+)?)\s*(h|m)/i.exec(AGENDA.time||'');return m?Math.round(m[1]*(m[2].toLowerCase()==='h'?3600:60)):0;}
+function setTalkTarget(sec){try{sec==null?localStorage.removeItem(_targetKey):localStorage.setItem(_targetKey,String(Math.max(0,Math.round(sec))));}catch(e){}stageChanged();}
+// Where the clock is against the plan. behind = how late this slide will end if it takes its planned time from here
+// (< 0 = early), so it holds steady while you are inside the slide's time and grows once you run over. A plan longer than
+// the slot is squeezed to fit; a shorter one keeps its spare time at the end. finish = expected total, unsqueezed.
+// Counting starts at the slide the clock started on: leaving the cover starts it, so the cover costs nothing.
+let _talkFrom=1,_slideEl=0,_slideAt=-1;
+function talkPace(){
+  const plan=talkPlan(),el=talkElapsed(),target=talkTarget(),vis=i=>allSlides[i].dataset.hidden!=='1',from=_talkStartTime?Math.min(_talkFrom,current):1;
+  let before=0,total=0;plan.forEach((s,i)=>{if(!vis(i)||i<from)return;total+=s;if(i<current)before+=s;});
+  const here=vis(current)?plan[current]:0,k=target&&total>target?target/total:1,on=Math.max(0,el-_slideEl);
+  return{elapsed:el,target,total,from,behind:_talkStartTime?el+Math.max(0,here*k-on)-(before+here)*k:0,
+    finish:el+Math.max(0,here-on)+(total-before-here),here:here*k,on};}
+document.addEventListener('sd:stage',e=>{if(!_talkStartTime){_slideAt=-1;_slideEl=0;return;}if(_slideAt===-1){_talkFrom=current;_slideEl=0;}else if(_slideAt!==current)_slideEl=talkElapsed();_slideAt=current;});
+function _nextClick(){const st=stageState();if(window._arrowSubstep!==false&&st.step<st.steps)return{slide:current,step:st.step+1};
+  const n=nextVisible(current,1);return n>current||(window._loopDeck&&n!==current)?{slide:n,step:0}:null;}
+function _previewURL(){const u=new URL(location.href);u.hash='';['present','ribbon','edit','vertical','notes'].forEach(k=>u.searchParams.delete(k));return u.href;}
+function _consoleDeck(){return{sdc:1,type:'deck',title:document.title,url:_previewURL(),slides:allSlides.map((sl,i)=>({i,title:getSlideTitle(i),type:sl.dataset.type||'',section:sl.dataset.section!=null?+sl.dataset.section:null,
+  label:(SECTIONS[+sl.dataset.section]?.lesson?.short)||'',accent:SECTIONS[+sl.dataset.section]?.accent||'',hidden:sl.dataset.hidden==='1',secs:talkPlan()[i],notes:typeof scriptForSlide==='function'?scriptForSlide(i):getSlideNotes(i)})),remote:_remoteLink()};}
+function _consoleState(){return Object.assign({sdc:1,type:'state',next:_nextClick(),pace:talkPace(),vw:innerWidth,vh:innerHeight,phones:_phones,cut:_cut,cuts:_cutInfo()},stageState());}
+// Where each cut would end if you switched to it on this slide.
+function _cutInfo(){if(_cuts.length<2)return[];const p=talkPace(),plan=talkPlan();
+  return _cuts.map(c=>({id:c.id,label:c.label,finish:p.elapsed+Math.max(0,p.here-p.on)+plan.reduce((a,s,i)=>{const sl=allSlides[i],hid=sl.dataset.hidden==='1'&&sl.dataset.cut!=='1';return a+(i>current&&!hid&&_slideIn(i,c.id)?s:0);},0)}));}
+function _toConsole(m){if(_notesWin&&!_notesWin.closed)try{_notesWin.postMessage(m,'*');}catch(e){}}
+function sendNotesUpdate(){if(!_notesWin||_notesWin.closed)return;
+  const d=_consoleDeck(),sig=JSON.stringify(d);if(sig!==_sentDeck){_sentDeck=sig;_toConsole(d);}_toConsole(_consoleState());}
+document.addEventListener('sd:stage',()=>sendNotesUpdate());
+const STAGE_CMDS={next:()=>window._sdBlank?setBlank(''):forward(),prev:()=>window._sdBlank?setBlank(''):backward(),
+  goto:n=>{n=Math.trunc(+n);if(!(n>=0&&n<total))return;setBlank('');goTo(n);},black:()=>toggleBlank('black'),white:()=>toggleBlank('white'),
+  start:()=>talkResume(),pause:()=>talkPause(),reset:()=>talkReset(),target:sec=>setTalkTarget(sec),cut:id=>applyCut(id),skip:i=>toggleSkip(+i),
+  runs:()=>_toConsole(runReport()),plan:id=>{planFrom(id);_toConsole(runReport());},forget:id=>{_writeRuns(readRuns().filter(r=>r.id!==+id));_toConsole(runReport());}};
+function stageCommand(cmd,arg){const f=Object.prototype.hasOwnProperty.call(STAGE_CMDS,cmd)&&STAGE_CMDS[cmd];if(!f)return false;f(arg);stageChanged();return true;}
+addEventListener('message',e=>{const d=e.data;if(!d||d.sdc!==1||!e.source||e.source===window)return;
+  let ours=e.source===_notesWin;if(!ours)try{ours=e.source.opener===window;}catch(_){}  // a window this deck opened, before or after a reload
+  if(!ours)return;
+  if(_notesWin!==e.source||(d.type==='hello'&&d.fresh)){_notesWin=e.source;_sentDeck='';}  // a press can arrive before the first hello after a reload; its answer needs an address
+  if(d.type==='hello')sendNotesUpdate();
+  else if(d.type==='cmd')stageCommand(d.cmd,d.arg);});
+// ── Phone remote ──
+// tools/present.py puts window.SD_RELAY into the page it serves to this computer (never into the file, never to a phone).
+// The phone runs the same presenter page as the popup; only the wire differs: the server passes messages both ways.
+let _phones=0,_remoteMemo;
+function _remoteLink(){if(_remoteMemo===undefined){const u=window.SD_RELAY&&window.SD_RELAY.url;_remoteMemo=u?{url:u,qr:typeof sdQR==='function'?sdQR(u):''}:null;}return _remoteMemo;}
+if(window.SD_RELAY&&window.EventSource&&!/[?&](preview|print|shot|notes)\b/.test(location.search))addEventListener('load',()=>{
+  let sent='',busy=false,again=false;
+  const post=m=>fetch('/_sd/deck',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(m)});
+  // One request at a time, always with the newest state, so a slow network cannot deliver an old slide last.
+  async function push(){if(!_phones)return;if(busy){again=true;return;}busy=true;
+    try{const d=_consoleDeck(),sig=JSON.stringify(d);if(sig!==sent){await post(d);sent=sig;}await post(_consoleState());}catch(e){sent='';}
+    busy=false;if(again){again=false;push();}}
+  let es;
+  const join=()=>{es=new EventSource('/_sd/events?as=deck');
+  es.onopen=()=>{sent='';post({type:'page',html:_consoleHTML(true)}).then(push,()=>{});};
+  es.onerror=()=>{_phones=0;};
+  es.onmessage=e=>{const m=JSON.parse(e.data);
+    if(m.type==='cmd'){if(Date.now()-m.at<2500)stageCommand(m.cmd,m.arg);}  // a deck that froze for a moment must not catch up on every press at once
+    else if(m.type==='phones'){if(m.n>_phones)sent='';_phones=m.n;push();sendNotesUpdate();}
+    else if(m.type==='replaced'){es.close();_phones=0;_stageToast('This deck was opened in another window. The phone remote follows that one now, until you come back to this one.');
+      // Opened twice by accident, looked up something, closed it: the deck you return to is the one the phone should drive.
+      const back=()=>{if(document.visibilityState!=='visible')return;removeEventListener('focus',back);document.removeEventListener('visibilitychange',back);document.removeEventListener('keydown',back,true);join();};
+      addEventListener('focus',back);document.addEventListener('visibilitychange',back);document.addEventListener('keydown',back,true);}};};
+  join();
+  document.addEventListener('sd:stage',push);setInterval(push,1000);
+});
 function openPresenterPopup(){
   if(_notesWin&&!_notesWin.closed){_notesWin.focus();return;}
-  _notesWin=window.open('','spatial-deck-presenter','width=620,height=440,menubar=no,toolbar=no');
-  if(!_notesWin)return;
-  _notesWin.document.write(`<!DOCTYPE html><html><head><title>Presenter Notes</title><style>
-*{box-sizing:border-box;margin:0;padding:0}body{background:#0a0c18;color:#e8eeff;font-family:'Space Grotesk',system-ui,sans-serif;padding:20px;overflow-y:auto}
-.pn-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.1)}
-.pn-slide{font-size:.72rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#00d4ff}
-.pn-timers{display:flex;gap:16px;font-size:.78rem;font-weight:600}
-.pn-timers span{color:rgba(255,255,255,.5)}.pn-timers .val{color:#f59e0b}
-.pn-title{font-size:1.3rem;font-weight:700;line-height:1.2;margin-bottom:16px}
-.pn-notes{font-size:.92rem;line-height:1.7;color:rgba(240,244,255,.75);white-space:pre-line;margin-bottom:20px;padding:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:8px;min-height:80px}
-.pn-next{font-size:.7rem;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:rgba(255,255,255,.3);margin-bottom:4px}
-.pn-next-title{font-size:.88rem;color:rgba(255,255,255,.5)}
-.pn-pace{font-size:.82rem;font-weight:600;margin-left:8px}
-</style></head><body>
-<div class="pn-header"><span class="pn-slide" id="pn-slide">--</span><div class="pn-timers"><span>Elapsed: <span class="val" id="pn-elapsed">00:00</span></span><span>Remaining: <span class="val" id="pn-remain">--:--</span></span><span id="pn-pace-icon"></span></div></div>
-<h2 class="pn-title" id="pn-title">--</h2>
-<div class="pn-notes" id="pn-notes">Press N in the main window to start presenting.</div>
-<div class="pn-next">NEXT SLIDE</div>
-<div class="pn-next-title" id="pn-next">--</div>
-<script>
-const ch=new BroadcastChannel('spatial-deck');
-ch.onmessage=e=>{const d=e.data;if(d.type==='notes-update'){
-document.getElementById('pn-slide').textContent='Slide '+d.slideNum+' / '+d.total;
-document.getElementById('pn-title').textContent=d.title;
-document.getElementById('pn-notes').textContent=d.notes||'(no notes)';
-document.getElementById('pn-next').textContent=d.nextTitle||'(end)';
-}if(d.type==='timer-update'){
-document.getElementById('pn-elapsed').textContent=d.elapsed;
-document.getElementById('pn-remain').textContent=d.remaining;
-document.getElementById('pn-pace-icon').textContent=d.paceIcon;
-}};
-<\/script><style>#fs-btn{display:none;position:fixed;top:12px;left:12px;z-index:1001;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:rgba(255,255,255,.5);font-size:18px;cursor:pointer;backdrop-filter:blur(6px);align-items:center;justify-content:center}@media(pointer:coarse){#fs-btn{display:flex}}body.presentation-mode #fs-btn{opacity:.15}</style>
-<button id="fs-btn" title="Fullscreen">⛶</button>
-<script>(function(){const btn=document.getElementById('fs-btn');if(!btn)return;function showToast(msg){let t=document.getElementById('anno-toast')||document.getElementById('_fs-toast');if(!t){t=document.createElement('div');t.id='_fs-toast';t.style.cssText='position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#00d4ff;color:#060810;padding:10px 18px;border-radius:6px;font-size:.72rem;font-weight:600;z-index:10003;opacity:0;transition:opacity .3s;pointer-events:none;font-family:sans-serif';document.body.appendChild(t);}t.textContent=msg;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,3500);}btn.addEventListener('click',async()=>{if(document.fullscreenElement){await document.exitFullscreen().catch(()=>{});return;}try{await document.documentElement.requestFullscreen({navigationUI:'hide'});}catch(e){showToast('Add to Home Screen for fullscreen');}});document.addEventListener('fullscreenchange',()=>{btn.textContent=document.fullscreenElement?'✕':'⛶';});}());<\/script>
-</body></html>`);
-  _notesWin.document.close();
-  sendNotesUpdate();
+  const name='sd-presenter-'+location.pathname.replace(/\W+/g,'-');
+  let w=window.open('',name,'width=1240,height=800,menubar=no,toolbar=no');
+  if(!w){_stageToast('The browser blocked the presenter window. Allow pop-ups for this page, or press Shift+P for notes in this window.');return;}
+  try{w.document.write(_consoleHTML());w.document.close();}
+  catch(e){w=window.open('',name+Date.now(),'width=1240,height=800');if(!w)return;w.document.write(_consoleHTML());w.document.close();}
+  _notesWin=w;_sentDeck='';w.focus();
 }
-
-function sendNotesUpdate(){
-  const nextIdx=nextVisible(current,1);
-  const data={type:'notes-update',slideNum:current+1,total:total,title:getSlideTitle(current),notes:getSlideNotes(current),nextTitle:nextIdx!==current?getSlideTitle(nextIdx):''};
-  _notesCh.postMessage(data);
-  // Also update local popup if open
-  if(_notesWin&&!_notesWin.closed){
-    const doc=_notesWin.document;
-    if(doc.getElementById('pn-slide')){
-      doc.getElementById('pn-slide').textContent='Slide '+data.slideNum+' / '+data.total;
-      doc.getElementById('pn-title').textContent=data.title;
-      doc.getElementById('pn-notes').textContent=data.notes||'(no notes)';
-      doc.getElementById('pn-next').textContent=data.nextTitle||'(end)';
-    }
+function _stageToast(msg){let t=document.getElementById('sd-toast');if(!t){t=document.createElement('div');t.id='sd-toast';t.setAttribute('role','status');document.body.appendChild(t);}t.textContent=msg;t.classList.add('show');clearTimeout(_stageToast._t);_stageToast._t=setTimeout(()=>t.classList.remove('show'),6000);}
+function _consoleHTML(remote){return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#14171b"><title>Presenter</title><style>
+*{box-sizing:border-box;margin:0}html,body{height:100%}
+body{--ink:#eef1f6;--mute:#98a1b0;--line:#2b3038;--bg:#14171b;--panel:#1b1f25;--ok:#5fd39b;--warn:#f4b740;--late:#ff7a6b;--teal:#36c5e0;--purple:#a78bfa;--amber:#f4b740;--rose:#fb7185;
+ background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,-apple-system,'Segoe UI',sans-serif;display:grid;grid-template-rows:auto auto 1fr auto;overflow:hidden}
+button,input,select{font:inherit;color:inherit}#cut{display:none;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:8px 10px;max-width:15em}#cut.can{display:block}button{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:8px 13px;cursor:pointer;white-space:nowrap}button:hover{border-color:#4a525e}
+button:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}button[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}
+header{display:flex;align-items:center;gap:22px;padding:12px 18px 10px}.num{font-variant-numeric:tabular-nums}
+#el{font-size:2.7rem;font-weight:600;line-height:1;letter-spacing:-.02em;min-width:4.6ch}#el.paused{color:var(--mute)}
+#pace{font-size:1.25rem;font-weight:600;line-height:1.15}#pace.ok{color:var(--ok)}#pace.warn{color:var(--warn)}#pace.late{color:var(--late)}
+#fin{color:var(--mute);font-size:.88rem}#slot{background:none;border:0;border-bottom:1px dashed #596270;border-radius:0;width:3.2em;padding:0;text-align:center;color:var(--ink)}
+.sp{flex:1}#clock{font-size:1.25rem;font-weight:500;color:var(--mute)}.grp{display:flex;gap:6px}
+#strip{display:flex;gap:2px;height:15px;margin:0 18px 12px;position:relative}#strip i{display:block;min-width:3px;background:color-mix(in srgb,var(--c,#7b8594) 34%,var(--bg));cursor:pointer;border-radius:1.5px}
+#strip i.done{background:color-mix(in srgb,var(--c,#7b8594) 62%,var(--bg))}#strip i.now{background:var(--ink)}#strip i.lesson{margin-left:4px}
+#mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--warn);pointer-events:none;transition:left .3s linear}#mark::after{content:'';position:absolute;top:-3px;left:-3px;border:4px solid transparent;border-top-color:var(--warn)}
+main{display:grid;grid-template-columns:minmax(300px,min(46vw,calc((100vh - 250px)*.86))) 1fr;gap:18px;padding:0 18px;min-height:0}
+#prev{display:flex;flex-direction:column;gap:9px;min-height:0;overflow:hidden}.cap{display:flex;gap:9px;align-items:baseline;font-size:.88rem;color:var(--mute);min-width:0}.cap b{color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cap span{white-space:nowrap}
+.pv{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:5px;overflow:hidden;flex:none}.pv.nx{width:72%}.pv iframe{position:absolute;inset:0;border:0;pointer-events:none;transform-origin:0 0}
+.pv .cv{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-weight:600}.pv.black .cv{display:flex;background:#000;color:#98a1b0}.pv.white .cv{display:flex;background:#fff;color:#444}.pv.end .cv{display:flex;background:#0d0f12;color:var(--mute)}
+body.nopv main{grid-template-columns:1fr}body.nopv .pv{display:none}
+#notes{overflow-y:auto;min-height:0;white-space:pre-line;font-size:calc(1.42rem*var(--z,1));line-height:1.5;max-width:46em;padding:0 14px 40px 0;overscroll-behavior:contain;text-wrap:pretty}#notes:empty::before{content:'No notes on this slide.';color:var(--mute)}
+#notes .cue{color:var(--warn);font-size:.82em}
+footer{display:flex;gap:8px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}#next{background:var(--teal);border-color:var(--teal);color:#06222a;font-weight:600;padding:12px 38px}#back{padding:12px 20px}
+#lost{display:none;position:fixed;inset:auto 0 0;padding:14px 18px;background:var(--late);color:#2a0803;font-weight:600;z-index:5}body.lost #lost{display:block}body.lost main,body.lost header{opacity:.45}
+#pick{display:none;position:fixed;inset:0;background:rgba(8,10,12,.72);z-index:4;align-items:flex-start;justify-content:center;padding-top:8vh}#pick.open{display:flex}
+#box{width:min(620px,92vw);max-height:78vh;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;overflow:hidden}#q{background:none;border:0;border-bottom:1px solid var(--line);padding:14px 16px;outline:none;font-size:1.05rem}
+#list{overflow-y:auto}#list div{display:flex;align-items:center}#list div.sel{background:#2a3039}#list button{border:0;border-radius:0;background:none}#list .go{display:flex;gap:12px;flex:1;min-width:0;text-align:left;padding:9px 4px 9px 16px;white-space:normal}#list .n{color:var(--mute);min-width:1.8em}#list .hid .go{color:var(--mute);text-decoration:line-through}#list .t{margin-left:auto;color:var(--mute)}#list .sk{color:var(--mute);padding:9px 16px 9px 12px;min-width:4.6em;text-align:right}#list .sk:hover{color:var(--ink)}
+#times{display:none;position:fixed;inset:0;background:var(--bg);z-index:4;overflow:auto;padding:22px 26px 60px}#times.open{display:block}#times h1{font-size:1.45rem;font-weight:600;text-wrap:balance}#times p{color:var(--mute);margin:6px 0 16px;max-width:46em}
+#times .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}#times table{border-collapse:collapse;width:100%;max-width:1100px}#times th,#times td{padding:7px 12px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}#times th{color:var(--mute);font-weight:500;font-size:.86rem}#times th:nth-child(2),#times td:nth-child(2){text-align:left;white-space:normal;width:99%}#times td:first-child{color:var(--mute)}
+#times .over{color:var(--late)}#times .under{color:var(--ok)}#times .off{color:var(--mute)}#times tfoot td{font-weight:600;border-bottom:0}
+@media(max-width:820px){main{grid-template-columns:1fr;overflow-y:auto}.pv.nx{width:56%}#notes{overflow:visible}header{flex-wrap:wrap;gap:12px}}
+#ph{display:none}#ph.can{display:block}#link{display:none;position:fixed;inset:0;background:rgba(8,10,12,.82);z-index:6;align-items:center;justify-content:center}#link.open{display:flex}
+#link div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px;width:min(420px,92vw);text-align:center}#link img{width:260px;height:260px;border-radius:6px;display:block;margin:0 auto 14px}#link p{color:var(--mute);margin-top:10px;text-align:left}#link code{color:var(--ink);word-break:break-all;font-size:.85rem}
+/* on a phone: read in the middle, press with a thumb at the bottom, never by accident */
+body.remote{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+body.remote button{touch-action:manipulation;user-select:none;-webkit-user-select:none}body.remote footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+@media(max-width:820px),(max-height:480px){body.remote header{padding:10px 14px 8px;gap:4px 14px}body.remote #el{font-size:2rem}body.remote #pace{font-size:1.05rem}body.remote #clock,body.remote #slot,body.remote .slotw{display:none}body.remote .grp button{padding:7px 11px}
+ body.remote #strip{margin:0 14px 10px}body.remote main{display:flex;flex-direction:column;gap:10px;padding:0 14px;overflow:hidden}body.remote #prev{flex:none;gap:5px;overflow:visible}body.remote .pv{width:58%}body.remote .pv.nx{display:none}body.remote #notes{overflow-y:auto;flex:1;font-size:calc(1.25rem*var(--z,1));padding:0 4px 24px 0}
+ body.remote footer{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;padding:10px 14px max(12px,env(safe-area-inset-bottom))}body.remote footer .sp,body.remote #wht,body.remote #tim{display:none}body.remote footer button{padding:10px 0;font-size:.86rem;min-width:0}
+ body.remote #back{grid-column:span 3;order:-2;padding:26px 0;font-size:1.05rem}body.remote #next{grid-column:span 5;order:-1;padding:26px 0;font-size:1.25rem}body.remote #blk,body.remote #find,body.remote #pvb{grid-column:span 2}}
+body.remote #lost{inset:0 0 auto;padding-top:calc(14px + env(safe-area-inset-top))}
+@media(max-height:480px) and (orientation:landscape){body.remote header{padding:6px 14px}body.remote #el{font-size:1.5rem}body.remote #strip{margin-bottom:6px}body.remote .pv{display:none}body.remote footer{padding-top:6px}body.remote #next,body.remote #back{padding:10px 0}}
+</style></head><body${remote?' class="remote"':''}>
+<header><div id="el" class="num" title="Time since you started">00:00</div><div><div id="pace">Not started</div><div id="fin"><span id="ft"></span><span class="slotw"> in a </span><input id="slot" class="num" inputmode="decimal" aria-label="Slot length in minutes"><span class="slotw"> min slot</span></div></div>
+<span class="sp"></span><select id="cut" aria-label="Length"></select><div class="grp"><button id="run">Start</button><button id="reset">Reset</button></div><div id="clock" class="num"></div></header>
+<div id="strip" aria-hidden="true"></div>
+<main><div id="prev"><div class="pv" id="pn"><div class="cv"></div></div><div class="cap"><span id="cn" class="num"></span><b id="ct"></b><span id="cs" class="num"></span></div>
+<div class="pv nx" id="px"><div class="cv">End of the deck</div></div><div class="cap"><span id="xl">Next click</span><b id="xt"></b></div></div>
+<div id="notes" tabindex="0"></div></main>
+<footer><button id="back">Back</button><button id="next">Next</button><button id="blk" aria-pressed="false">Black</button><button id="wht" aria-pressed="false">White</button><span class="sp"></span>
+<button id="ph">Phone</button><button id="find">Slides</button><button id="tim">Timing</button><button id="pvb" aria-pressed="true">Previews</button><button id="sm" aria-label="Smaller notes">A&minus;</button><button id="lg" aria-label="Larger notes">A+</button></footer>
+<div id="lost" role="alert">${remote?'No answer from the laptop. Presses are not being sent. Walk closer, or use the laptop: the deck itself is fine.':'The deck window stopped answering. If it is still on the projector, reload it (Ctrl/Cmd+R): it comes back on this slide.'}</div>
+<div id="link"><div><img alt="QR code for the phone remote"><code></code><p>Scan it with your phone, on the same network as this computer. If venue Wi-Fi keeps the two apart, turn on the phone\u2019s hotspot, join it from here and start present.py again. Anyone with this code can drive the talk, so keep it off the projector.</p></div></div>
+<div id="pick"><div id="box"><input id="q" placeholder="Slide number or words" aria-label="Find a slide" autocomplete="off"><div id="list"></div></div></div>
+<div id="times"></div>
+<script>(${_consoleApp})(${!!remote});<\/script></body></html>`;}
+// Runs inside the presenter window, or on a phone (remote): only what arrives in messages, nothing from the deck's scope.
+function _consoleApp(remote){
+  const $=i=>document.getElementById(i),D={slides:[]};let S=null,last=0,cfg={z:1,pv:!remote},frames={},want={},pressing=0;
+  try{Object.assign(cfg,JSON.parse(localStorage.getItem('sd-console')||'{}'));}catch(e){}
+  const keep=()=>{try{localStorage.setItem('sd-console',JSON.stringify(cfg));}catch(e){}};
+  const deck=()=>window.opener&&!window.opener.closed?window.opener:null;
+  // A press the laptop did not take is dropped and shown, never retried: a late Next is worse than a missed one.
+  const post=m=>{if(remote){if(m.type==='cmd'){navigator.vibrate&&navigator.vibrate(12);fetch('/_sd/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(m),signal:AbortSignal.timeout?AbortSignal.timeout(2500):undefined}).then(r=>{if(!r.ok)lose();},lose);}return;}
+    const d=deck();if(d)d.postMessage(Object.assign({sdc:1},m),'*');};
+  const cmd=(c,a)=>post({type:'cmd',cmd:c,arg:a});
+  const mmss=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return(h?h+':':'')+String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+  const span=s=>{s=Math.round(Math.abs(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+  const lose=()=>{last=1;document.body.classList.add('lost');};
+  let fresh=true;setInterval(()=>{post({type:'hello',fresh});clock();document.body.classList.toggle('lost',last>0&&Date.now()-last>4500);},1000);post({type:'hello',fresh:true});
+  // ── previews: the deck itself in ?preview, told what to show ──
+  function frame(k){if(frames[k]||!cfg.pv||!D.url)return;const f=document.createElement('iframe');f.tabIndex=-1;f.title=k==='pn'?'Live slide':'Next click';
+    const base=remote?new URL(D.url).pathname+new URL(D.url).search:D.url;f.src=base+(base.includes('?')?'&':'?')+'preview='+(k==='pn'?'live':'next')+(k==='px'?'&static':'');$(k).prepend(f);frames[k]=f;}
+  function showIn(k){const f=frames[k];if(f&&f.contentWindow&&want[k])f.contentWindow.postMessage({sdc:1,type:'show',slide:want[k].slide,step:want[k].step},'*');}
+  addEventListener('message',e=>{const d=e.data;if(!d||d.sdc!==1)return;
+    for(const k in frames)if(e.source===frames[k].contentWindow){if(d.type==='preview-ready')showIn(k);return;}
+    if(!remote&&e.source===window.opener)got(d);});
+  function got(d){last=Date.now();document.body.classList.remove('lost');
+    if(d.type==='deck'){Object.assign(D,d);document.title='Presenter · '+d.title;strip();if($('pick').classList.contains('open')){hits=hits.map(h=>D.slides[h.i]);list(true);}fresh=false;S=S||null;}
+    else if(d.type==='runs')times(d);
+    else if(d.type==='state'){if(!D.slides.length)return;const p=S;S=d;draw(p);}}
+  if(remote){let es=null;const open=()=>{if(es)es.close();es=new EventSource('/_sd/events?as=phone');es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='gone')lose();else if(d.type==='alive'){last=Date.now();document.body.classList.remove('lost');}else got(d);};};open();
+    // A locked phone drops the connection; pick it up the moment the screen is back instead of waiting for a retry.
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){open();awake();}});
+    const awake=()=>{try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{});}catch(e){}};addEventListener('click',awake,{once:true});}
+  // Each preview is laid out at the deck window's own size and scaled down, so it breaks lines exactly like the projector.
+  function fit(){for(const k of ['pn','px']){const b=$(k);b.style.aspectRatio=S.vw+'/'+S.vh;const f=frames[k];if(!f)continue;f.style.width=S.vw+'px';f.style.height=S.vh+'px';f.style.transform='scale('+b.clientWidth/S.vw+')';}}
+  function strip(){const el=$('strip');el.textContent='';D.slides.forEach(s=>{if(s.hidden)return;const i=document.createElement('i');i.style.flex=s.secs+' 1 0';i.dataset.i=s.i;if(s.accent)i.style.setProperty('--c','var(--'+s.accent+')');if(s.type==='lesson')i.className='lesson';i.title=s.i+'  '+s.title;i.onclick=()=>cmd('goto',s.i);el.appendChild(i);});
+    const m=document.createElement('div');m.id='mark';el.appendChild(m);}
+  function clock(){$('clock').textContent=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});}
+  function draw(p){
+    const s=D.slides[S.slide]||{},moved=!p||p.slide!==S.slide,P=S.pace;
+    $('el').textContent=mmss(P.elapsed);$('el').classList.toggle('paused',!S.running);$('run').textContent=S.running?'Pause':S.paused?'Resume':'Start';
+    const b=P.behind,pc=$('pace'),big=P.total*.05;pc.className=!S.running&&!S.paused?'':b>Math.max(120,big*2)&&(!P.target||P.finish>P.target)?'late':Math.abs(b)>Math.max(30,big)?'warn':'ok';
+    pc.textContent=!S.running&&!S.paused?'Not started':S.paused?'Paused':pc.className==='ok'?'On pace':span(b)+(b>0?' behind':' ahead');
+    const ends=new Date(Date.now()+(P.finish-P.elapsed)*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),over=P.finish-P.target;
+    $('ft').textContent=S.running||S.paused?'Ends '+ends+(P.target?', '+span(over)+(over>0?' over':' to spare'):''):'Notes run '+span(P.total)+(P.target?', '+span(over)+(over>0?' over':' to spare'):'');
+    if(document.activeElement!==$('slot'))$('slot').value=P.target?String(+(P.target/60).toFixed(1)):'';
+    $('cn').textContent=S.slide;$('ct').textContent=s.title||'';$('cs').textContent=S.steps?'step '+S.step+' of '+S.steps:'';
+    const n=S.next,ns=n&&D.slides[n.slide];$('xl').textContent=n&&n.slide===S.slide?'Next click':n?'Next slide':'';$('xt').textContent=n?(n.slide===S.slide?'step '+n.step+' of '+S.steps:ns.title):'';
+    $('pn').className='pv '+(S.blank||'');$('pn').querySelector('.cv').textContent=S.blank?'Screen is '+S.blank:'';$('px').classList.toggle('end',!n);
+    $('blk').setAttribute('aria-pressed',S.blank==='black');$('wht').setAttribute('aria-pressed',S.blank==='white');
+    if(moved||$('notes').dataset.v!==(s.notes||'')){const el=$('notes');el.dataset.v=s.notes||'';el.textContent='';const m=/^(Signpost: [^\n]*)\n\n([\s\S]*)$/.exec(s.notes||'');
+      if(m){const c=document.createElement('div');c.className='cue';c.textContent=m[1];el.append(c,document.createTextNode('\n'+m[2]));}else el.textContent=s.notes||'';if(moved)el.scrollTop=0;}
+    const cs=S.cuts||[],cu=$('cut'),cl=cs.map(c=>c.id+'|'+c.label+', '+(S.running||S.paused?'ends '+new Date(Date.now()+(c.finish-P.elapsed)*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):span(c.finish)));
+    cu.classList.toggle('can',cs.length>1);if(document.activeElement!==cu){if(cu.dataset.v!==cl.join('\n')){cu.dataset.v=cl.join('\n');cu.textContent='';cl.forEach((t,k)=>{const o=document.createElement('option');o.value=cs[k].id;o.textContent=t.slice(o.value.length+1);cu.appendChild(o);});}cu.value=S.cut;}
+    let acc=0,x=null;const w=$('strip').clientWidth;
+    $('strip').querySelectorAll('i').forEach(i=>{const k=+i.dataset.i;i.classList.toggle('done',k<S.slide);i.classList.toggle('now',k===S.slide);});
+    // the marker sits where the plan says you should be by now
+    const el=P.elapsed*(P.target&&P.total>P.target?P.total/P.target:1);for(const i of $('strip').querySelectorAll('i')){const q=D.slides[+i.dataset.i];if(q.i<P.from)continue;if(el<=acc+q.secs){x=i.offsetLeft+i.offsetWidth*(el-acc)/q.secs;break;}acc+=q.secs;}
+    $('mark').style.left=(x==null?w:x)+'px';$('mark').style.display=S.running||S.paused?'':'none';
+    const a={slide:S.slide,step:S.step};if(JSON.stringify(a)!==JSON.stringify(want.pn)){want.pn=a;showIn('pn');}
+    if(n&&JSON.stringify(n)!==JSON.stringify(want.px)){want.px=n;showIn('px');}
+    if(!remote){$('ph').classList.toggle('can',!!D.remote);$('ph').textContent=S.phones?'Phone \u00b7 '+S.phones:'Phone';}
+    frame('pn');frame('px');fit();
   }
+  // ── controls ──
+  const on=(i,f)=>$(i).addEventListener('click',e=>{f();e.currentTarget.blur();});
+  on('next',()=>cmd('next'));on('back',()=>cmd('prev'));on('blk',()=>cmd('black'));on('wht',()=>cmd('white'));
+  on('run',()=>cmd(S&&S.running?'pause':'start'));
+  // Reset wipes the talk's clock, so it takes a second press within three seconds
+  let armed=0;on('reset',()=>{if(Date.now()-armed<3000){armed=0;$('reset').textContent='Reset';cmd('reset');return;}armed=Date.now();$('reset').textContent='Press again';setTimeout(()=>{$('reset').textContent='Reset';},3000);});
+  const zoom=d=>{cfg.z=Math.min(2.4,Math.max(.6,+(cfg.z+d).toFixed(2)));document.body.style.setProperty('--z',cfg.z);keep();};zoom(0);on('sm',()=>zoom(-.12));on('lg',()=>zoom(.12));
+  const pvs=()=>{document.body.classList.toggle('nopv',!cfg.pv);$('pvb').setAttribute('aria-pressed',cfg.pv);if(!cfg.pv){for(const k in frames)frames[k].remove();frames={};want={};}else if(S){want={};draw(S);}};
+  on('pvb',()=>{cfg.pv=!cfg.pv;keep();pvs();});pvs();
+  $('slot').addEventListener('change',e=>{const v=parseFloat(e.target.value);cmd('target',isFinite(v)?v*60:0);e.target.blur();});
+  $('cut').addEventListener('change',e=>{cmd('cut',e.target.value);e.target.blur();});
+  // ── timing: planned against rehearsed, slide by slide ──
+  on('tim',()=>cmd('runs'));
+  function times(R){const el=$('times');el.textContent='';el.classList.add('open');
+    const add=(p,t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;p.appendChild(n);return n;},when=r=>new Date(r.id).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+    const btn=(p,t,f)=>{const b=add(p,'button',t);b.onclick=f;return b;},runs=R.runs.slice(0,4),L=runs[0],diff=(a,b)=>(a>=b?'+':'\u2212')+span(a-b);
+    const rows=R.slides.filter(s=>!s.qa&&(!s.hidden||runs.some(r=>r.secs[s.key]))&&(s.plan||0)>0);
+    const vis=rows.filter(s=>!s.hidden),sum=k=>vis.reduce((a,s)=>a+s[k],0);
+    if(!L){add(el,'h1','No rehearsals yet');add(el,'p','Start the clock and give the talk. The time you spend on each slide is recorded here, and it can become the plan for the next run. A run counts after one minute and three slides.');}
+    else{const seen=rows.filter(s=>L.secs[s.key]),worst=seen.map(s=>[L.secs[s.key]-s.notes,s]).sort((a,b)=>b[0]-a[0]).filter(x=>x[0]>=15).slice(0,3),part=vis.some(s=>!L.secs[s.key]);
+      add(el,'h1',when(L)+': '+span(L.total)+(part?' for '+seen.length+' of '+vis.length+' slides':L.target?', '+span(L.total-L.target)+(L.total>L.target?' over':' under')+' your '+Math.round(L.target/60)+' minutes':''));
+      add(el,'p',(worst.length?'Longest over what the notes suggest: '+worst.map(([d,s])=>s.title+' (+'+span(d)+')').join(', ')+'.':'No slide ran 15 seconds over what its notes suggest.')+' The closing slide is left out, because that is where questions happen.');}
+    const bar=add(el,'div',null,'bar');btn(bar,'Back to the talk',()=>el.classList.remove('open'));
+    if(L){if(R.planId!==L.id)btn(bar,'Plan from this run',()=>cmd('plan',L.id));}
+    if(R.planId)btn(bar,'Plan from the notes',()=>cmd('plan',''));
+    if(L){btn(bar,'Copy as a table',e=>{const t=['| # | Slide | Plan | '+runs.map(when).join(' | ')+' |','|---|---|---|'+runs.map(()=>'---|').join('')].concat(rows.map(s=>'| '+s.i+' | '+s.title.replace(/\|/g,'/')+' | '+span(s.plan)+' | '+runs.map(r=>r.secs[s.key]?span(r.secs[s.key]):'').join(' | ')+' |')).join('\n');
+        const b=e.currentTarget,done=()=>{b.textContent='Copied';setTimeout(()=>{b.textContent='Copy as a table';},1500);};const old=()=>{const a=add(el,'textarea',t);a.select();document.execCommand('copy');a.remove();done();};navigator.clipboard?navigator.clipboard.writeText(t).then(done,old):old();});
+      if(!L.live){let sure=0;btn(bar,'Delete this run',e=>{if(!sure){sure=1;e.currentTarget.textContent='Press again to delete';return;}cmd('forget',L.id);});}}
+    const tb=add(el,'table'),h=add(add(tb,'thead'),'tr');['#','Slide',R.planId?'Plan (rehearsed)':'Plan'].concat(runs.map((r,i)=>when(r)+(r.cut?' \u00b7 '+r.cut:'')),L?['Last vs. plan']:[]).forEach(t=>add(h,'th',t));
+    const b=add(tb,'tbody');rows.forEach(s=>{const tr=add(b,'tr',null,s.hidden?'off':'');add(tr,'td',s.i);add(tr,'td',s.title+(s.hidden?' (not in this cut)':''));add(tr,'td',span(s.plan));
+      runs.forEach(r=>add(tr,'td',r.secs[s.key]?span(r.secs[s.key]):''));if(L){const v=L.secs[s.key],d=v-s.plan;add(tr,'td',v?diff(v,s.plan):'',v&&Math.abs(d)>Math.max(10,s.plan*.25)?(d>0?'over':'under'):'');}});
+    const f=add(add(tb,'tfoot'),'tr');add(f,'td');add(f,'td','Total');add(f,'td',span(sum('plan')));runs.forEach(r=>add(f,'td',span(r.total)));if(L)add(f,'td',diff(L.total,rows.reduce((a,s)=>a+(L.secs[s.key]?s.plan:0),0)));}  // against the slides it reached
+  // ── slide picker: private, unlike the deck's own search ──
+  let hits=[],sel=0;
+  function pick(open){$('pick').classList.toggle('open',open);if(open){$('q').value='';find();$('q').focus();}else $('q').blur();}
+  function find(){const q=$('q').value.trim().toLowerCase();hits=D.slides.filter(s=>s.type!=='settings'&&(!q||(/^\d+$/.test(q)?String(s.i).startsWith(q):(s.title+' '+s.label+' '+s.notes).toLowerCase().includes(q))));sel=q?0:Math.max(0,hits.findIndex(s=>S&&s.i===S.slide));list();}
+  function list(keep){const el=$('list'),top=el.scrollTop;el.textContent='';hits.forEach((s,k)=>{const w=document.createElement('div'),b=document.createElement('button'),x=document.createElement('button');w.className=(k===sel?'sel ':'')+(s.hidden?'hid':'');b.className='go';b.innerHTML='<span class="n num"></span><span></span><span class="t num"></span>';x.className='sk';x.textContent=s.hidden?'Keep':'Skip';x.setAttribute('aria-label',(s.hidden?'Keep ':'Skip ')+s.title);x.onclick=()=>cmd('skip',s.i);if(S&&s.i===S.slide)x.style.visibility='hidden';b.children[0].textContent=s.i;b.children[1].textContent=s.title;b.children[2].textContent=span(s.secs);b.onclick=()=>{cmd('goto',s.i);pick(false);};w.append(b,x);el.appendChild(w);if(k===sel&&!keep)w.scrollIntoView({block:'nearest'});});if(keep)el.scrollTop=top;}
+  // ── the phone's address, shown here and never on the projector ──
+  on('ph',()=>{if(!D.remote)return;$('link').querySelector('img').src=D.remote.qr;$('link').querySelector('code').textContent=D.remote.url;$('link').classList.add('open');});
+  $('link').addEventListener('click',()=>$('link').classList.remove('open'));
+  on('find',()=>pick(true));$('q').addEventListener('input',find);$('pick').addEventListener('click',e=>{if(e.target===$('pick'))pick(false);});
+  addEventListener('keydown',e=>{
+    if($('times').classList.contains('open')){if(e.key==='Escape'){$('times').classList.remove('open');return;}if(e.target.tagName==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;}
+    if(e.key==='Escape'&&$('link').classList.contains('open')){$('link').classList.remove('open');return;}
+    if($('pick').classList.contains('open')){if(e.key==='Escape')pick(false);else if(e.key==='Enter'){if(hits[sel])cmd('goto',hits[sel].i);pick(false);}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){sel=(sel+(e.key==='ArrowDown'?1:-1)+hits.length)%(hits.length||1);list();}else return;e.preventDefault();return;}
+    if(e.target.tagName==='INPUT'){if(e.key==='Enter')e.target.blur();return;}
+    if(e.metaKey||e.ctrlKey||e.altKey)return;
+    // A clicker types into whichever window has focus, so this window answers the same keys as the deck.
+    const k=e.key,map={ArrowRight:'next',PageDown:'next',' ':'next',Enter:'next',ArrowLeft:'prev',PageUp:'prev',Backspace:'prev',b:'black',B:'black','.':'black',w:'white',W:'white',',':'white'};
+    if(k==='F5'){if(S&&S.running)e.preventDefault();return;}
+    if(map[k]){if((k===' '||k==='Enter')&&e.target.tagName==='BUTTON')return;e.preventDefault();if(e.repeat&&map[k]!=='next'&&map[k]!=='prev')return;cmd(map[k]);}
+    else if(k==='Home'||k==='End'){e.preventDefault();const v=D.slides.filter(s=>!s.hidden);if(v.length)cmd('goto',v[k==='Home'?0:v.length-1].i);}
+    else if(k==='/'||k==='g'||k==='G'){e.preventDefault();pick(true);}else if(k==='+'||k==='=')zoom(.12);else if(k==='-')zoom(-.12);
+    else if(k==='ArrowDown'||k==='ArrowUp'){e.preventDefault();$('notes').scrollBy({top:(k==='ArrowDown'?1:-1)*innerHeight*.22,behavior:'smooth'});}
+  });
+  addEventListener('resize',()=>{if(S)draw(S);});clock();
 }
 
 // =====================================================================
@@ -2588,135 +2959,157 @@ function startTalkTimer(){
   if(_talkStartTime)return;
   _talkStartTime=Date.now();
   _timerInterval=setInterval(updateTimers,1000);
+  if(typeof stageChanged==='function')stageChanged();
 }
+// One talk clock for the deck, the presenter window and ?notes. _talkPausedAt holds the moment it was paused.
+let _talkPausedAt=null;
+function talkElapsed(){return _talkStartTime?((_talkPausedAt||Date.now())-_talkStartTime)/1000:0;}
+function talkPause(){if(!_talkStartTime||_talkPausedAt)return;_talkPausedAt=Date.now();clearInterval(_timerInterval);_timerInterval=null;updateTimers();stageChanged();}
+function talkResume(){if(!_talkStartTime){startTalkTimer();updateTimers();return;}if(!_talkPausedAt)return;_talkStartTime+=Date.now()-_talkPausedAt;_talkPausedAt=null;_timerInterval=setInterval(updateTimers,1000);updateTimers();stageChanged();}
+function talkReset(){_talkStartTime=null;_talkPausedAt=null;clearInterval(_timerInterval);_timerInterval=null;_lastVibMinute=-1;_lastVibTenSec=-1;_firstAdvance=false;if(typeof stageChanged==='function')stageChanged();}
 function updateTimers(){
   if(!_talkStartTime)return;
-  const elapsedSec=Math.floor((Date.now()-_talkStartTime)/1000);
-  const totalEst=calcTotalDuration();
+  const elapsedSec=Math.floor(talkElapsed());
+  const pace=talkPace(),totalEst=pace.target||pace.total;
   const remainSec=Math.max(0,totalEst-elapsedSec);
-  const elapsed=fmtTime(elapsedSec);
-  const remaining='~'+fmtTime(remainSec);
-  let paceIcon='\uD83D\uDFE2'; // green
-  if(elapsedSec>totalEst*1.25)paceIcon='\uD83D\uDD34'; // red 25%+
-  else if(elapsedSec>totalEst*1.1)paceIcon='\uD83D\uDFE1'; // yellow 10%+
   // Haptic pacing alerts (mobile only \u2014 navigator.vibrate is no-op on desktop)
   if(remainSec<60&&remainSec>0){
     // Last minute: hard double-pulse every 10 seconds
     const tenSec=Math.floor(elapsedSec/10);
     if(tenSec!==_lastVibTenSec){_lastVibTenSec=tenSec;navigator.vibrate?.([250,80,250]);}
-  }else if(elapsedSec>totalEst*1.1){
-    // Running behind by >10%: single light pulse once per minute
+  }else if(pace.behind>Math.max(60,totalEst*.1)){
+    // Running behind the plan by >10%: single light pulse once per minute
     const minute=Math.floor(elapsedSec/60);
     if(minute!==_lastVibMinute){_lastVibMinute=minute;navigator.vibrate?.(120);}
   }
-  const data={type:'timer-update',elapsed,remaining,paceIcon};
-  _notesCh.postMessage(data);
-  if(_notesWin&&!_notesWin.closed){
-    const doc=_notesWin.document;
-    if(doc.getElementById('pn-elapsed')){
-      doc.getElementById('pn-elapsed').textContent=elapsed;
-      doc.getElementById('pn-remain').textContent=remaining;
-      doc.getElementById('pn-pace-icon').textContent=paceIcon;
-    }
-  }
+  sendNotesUpdate();
 }
 
 // =====================================================================
-// FEATURE: OFFLINE EXPORT HELPER
+// FEATURE: OFFLINE EXPORT — one HTML file with everything inside: fonts, Three.js, slide modules (iframe ones too),
+// images and video. Built from the deck's own source, not from the live page, so nothing you clicked is baked in.
+// What you arranged is: Settings and Move Mode live in this browser's localStorage, and a venue's browser has none of it.
+// Reading files needs http(s); from file:// use tools/bundle_offline.py, which writes a folder instead and tests it.
 // =====================================================================
-function openExportModal(){
-  const modal=document.getElementById('export-modal');
-  const box=document.getElementById('export-box');
-  // Collect external resources
-  const fontLinks=Array.from(document.querySelectorAll('link[href*="fonts.googleapis"]')).map(l=>l.href);
-  const qrImgs=Array.from(document.querySelectorAll('img[src*="api.qrserver"]')).map(i=>i.src);
-  const threeURL='https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.min.js';
+const _bytes=n=>n<1024*1024?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB';
+async function buildStandalone(say=()=>{}){
+  const page=location.href.split(/[?#]/)[0],root=page.replace(/[^/]*$/,''),missing=new Set(),remote=new Set(),cache=new Map();
+  const ASSET=/\.(png|jpe?g|gif|webp|avif|svg|ico|mp4|webm|mov|m4v|mp3|wav|ogg|m4a|glb|gltf|bin|hdr|json|vtt|woff2?)$/i;
+  const text=async u=>{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw new Error(r.status+' '+u);return r.text();};
+  const data=u=>{if(!cache.has(u))cache.set(u,(async()=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status+' '+u);const b=await r.blob();
+    return new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(b);});})());return cache.get(u);};
+  const js=s=>'data:text/javascript;charset=utf-8,'+encodeURIComponent(s);
+  const inScript=s=>s.replace(/<\/script/gi,'<\\/script').replace(/<!\x2d-/g,'<\\!--');
+  const all=async(s,re,fn)=>{const hits=[...s.matchAll(re)],out=await Promise.all(hits.map(fn));let i=0;return s.replace(re,m=>{const o=out[i++];return o==null?m:o;});};
+  const attr=(tag,a)=>{const m=new RegExp('\\s'+a+'=["\']([^"\']+)["\']','i').exec(tag);return m?m[1].replace(/&amp;/g,'&'):null;};
+  // A stylesheet with its url()s inside. Google splits each family by script (Cyrillic, Vietnamese, …): keep the ranges the deck uses.
+  let words='';
+  const uses=r=>r.split(',').some(p=>{const m=/U\+([0-9a-f?]+)(?:-([0-9a-f]+))?/i.exec(p);if(!m)return true;const a=parseInt(m[1].replace(/\?/g,'0'),16),b=parseInt(m[2]||m[1].replace(/\?/g,'f'),16);
+    for(const c of words){const n=c.codePointAt(0);if(n>=a&&n<=b)return true;}return false;});
+  async function css(url){let s=await text(url);
+    s=s.replace(/(?:\/\*[^*]*\*\/\s*)?@font-face\s*\{[^}]*\}/g,b=>{const r=/unicode-range:\s*([^;}]+)/.exec(b);return !r||uses(r[1])?b:'';});
+    return all(s,/url\(\s*["']?([^"')]+)["']?\s*\)/g,async m=>/^(data:|#)/.test(m[1])?null:'url('+await data(new URL(m[1],url).href)+')');}
+  // Import map: 'three' becomes a data: module; each 'three/addons/…' file a module actually imports is pulled in too, with the files it needs.
+  async function importmap(json,code){
+    const im=JSON.parse(json).imports||{},out={},seen=new Set();
+    async function add(spec){
+      if(seen.has(spec))return;seen.add(spec);
+      const pre=im[spec]?spec:Object.keys(im).filter(k=>k.endsWith('/')&&spec.startsWith(k)).sort((a,b)=>b.length-a.length)[0];if(!pre)return;
+      const url=new URL(im[pre]+spec.slice(pre.length),page).href;let s;
+      try{s=await text(url);}catch(e){missing.add(spec);return;}
+      const deps=[];s=s.replace(/((?:import|export)\s*(?:[\w*${}\s,]*?\sfrom\s*)?|\bimport\s*\(\s*)(["'])([^"']+)\2/g,(m,head,q,dep)=>{
+        if(/^\.\.?\//.test(dep))dep=new URL(dep,'https://x/'+spec).pathname.slice(1);deps.push(dep);return head+q+dep+q;});
+      out[spec]=js(s);for(const d of deps)await add(d);}
+    for(const k of Object.keys(im))if(!k.endsWith('/'))await add(k);
+    for(const m of code.matchAll(/(?:from|import)\s*\(?\s*["']([^"'./][^"']*)["']/g))await add(m[1]);
+    return JSON.stringify({imports:out});}
+  async function inline(s,url){
+    s=s.replace(/<link\b[^>]*rel=["']?preconnect[^>]*>\s*/gi,'');
+    s=await all(s,/<link\b[^>]*>/gi,async m=>{const h=attr(m[0],'href'),rel=attr(m[0],'rel')||'';if(!h||/^data:/.test(h))return null;const u=new URL(h,url).href;
+      try{if(/stylesheet/i.test(rel)){say('Fonts and styles…');return '<style>'+await css(u)+'</style>';}
+        if(/icon/i.test(rel))return m[0].replace(h,()=>'').replace(/href=(["'])\1/,'href="'+await data(u)+'"');}catch(e){missing.add(h);}return null;});
+    return all(s,/<script\b([^>]*)\ssrc=["']([^"']+)["']([^>]*)>\s*<\/script>/gi,async m=>{
+      try{return '<script'+m[1]+m[3]+'>'+inScript(await text(new URL(m[2],url).href))+'</'+'script>';}catch(e){missing.add(m[2]);return null;}});}
 
-  box.innerHTML=`<div class="em-title">Offline Export Guide</div>
-<div class="em-sub">Make this presentation work without an internet connection</div>
-<div class="em-section"><h4>External Resources Detected</h4>
-<div class="em-check"><span class="em-box-icon">\u2610</span> Three.js (CDN) \u2014 for the constellation map</div>
-<div class="em-check"><span class="em-box-icon">\u2610</span> Google Fonts \u2014 for custom typography</div>
-${qrImgs.length?`<div class="em-check"><span class="em-box-icon">\u2610</span> QR Code API \u2014 ${qrImgs.length} QR code(s) on closing slide</div>`:''}
-</div>
-<div class="em-section"><h4>1. Download Three.js</h4>
-<pre>curl -o three.module.min.js "${threeURL}"</pre>
-<p style="font-size:.78rem;color:rgba(240,244,255,.6)">Then update the import map in index.html to point to <code>"./three.module.min.js"</code></p></div>
-<div class="em-section"><h4>2. Download Google Fonts</h4>
-${fontLinks.map(u=>`<pre>${u}</pre>`).join('')}
-<p style="font-size:.78rem;color:rgba(240,244,255,.6)">Save as .woff2 files and update <code>@font-face</code> rules in the style block.</p></div>
-${qrImgs.length?`<div class="em-section"><h4>3. Pre-generate QR Codes</h4>
-${qrImgs.map(u=>`<pre>${u}</pre>`).join('')}
-<p style="font-size:.78rem;color:rgba(240,244,255,.6)">Save as PNG files and update <code>&lt;img&gt;</code> references.</p></div>`:''}
-<div class="em-section"><h4>${qrImgs.length?'4':'3'}. Bundle Media</h4>
-<p style="font-size:.78rem;color:rgba(240,244,255,.6)">All <code>media/</code> paths are relative \u2014 just copy the <code>media/</code> folder alongside <code>index.html</code>.</p></div>
-<div class="em-tip">\uD83D\uDCA1 Or use the <strong>Inline Everything</strong> button below to create a single self-contained HTML file (larger file size, but truly standalone).</div>
-<div class="em-actions"><button class="em-btn" id="em-close">Close</button><button class="em-btn primary" id="em-inline">Inline Everything</button></div>
+  say('Reading the deck…');
+  let html=(await text(page)).replace(/<script>window\.SD_RELAY=[^<]*<\/script>/,'');  // present.py's phone address holds this run's key; it does not belong in a file you hand on
+  const mods=[...html.matchAll(/<script src="(slides\/[^"]+\/)slide\.js"><\/script>/g)].map(m=>m[1]),src=[[html,'']];
+  for(const b of mods){try{src.push([await text(root+b+'slide.js'),b]);}catch(e){missing.add(b+'slide.js');}}
+  words=src.map(x=>x[0]).join('\n');
+  // Pages shown in an iframe: module frames, and any IFRAME:local.html
+  const map={},pages=new Set();let lookSrc='';
+  try{let l=await text(root+'slides/look.js');l=await all(l,/ln\.href=("https:[^"]+")/g,async m=>'ln.href='+JSON.stringify('data:text/css;charset=utf-8,'+encodeURIComponent(await css(JSON.parse(m[1])))));lookSrc=js(l);}catch(e){/* a deck without looks has no look.js */}
+  for(const b of mods){const f=Object.values(SD.modules).find(d=>d.frame&&d.base===root+b);if(f)pages.add(b+f.frame);}
+  for(const m of html.matchAll(/IFRAME:([^"'`]+)/g)){if(/^https?:/i.test(m[1]))remote.add(m[1]);else if(/\.html?([?#]|$)/i.test(m[1]))pages.add(m[1].split(/[?#]/)[0]);}
+  // Files: every quoted path in the source that exists, plus whatever the live page is showing.
+  const want=new Map(),shown=new Set();
+  const note=(p,base,live)=>{if(!ASSET.test(p.split(/[?#]/)[0]))return;let u;try{u=new URL(p,base).href.split('#')[0];}catch(e){return;}want.set(u,live||want.get(u)||false);};
+  const QUOTED=/["'`(]\s*((?:https?:\/\/|\.{0,2}\/)?[^"'`()<>{}$\\|,;*:]+\.\w{2,5})(?=\s*["'`)?#])/g;
+  for(const [s,b] of src)for(const m of s.matchAll(QUOTED))note(m[1],root+b,false);
+  document.querySelectorAll('#deck img[src],#deck video[src],#deck source[src],#deck audio[src]').forEach(e=>note(e.getAttribute('src'),page,true));
+  performance.getEntriesByType('resource').forEach(e=>{if(e.name.startsWith(root))note(e.name,page,false);});
+  for(const p of pages){say('Slide '+p.split('/').pop()+'…');try{
+    let h=await inline(await text(root+p),root+p);const dir=(root+p).replace(/[^/]*$/,'');
+    h=await all(h,/(["'(])((?:\.{0,2}\/)?[\w@%.\- \/]+\.(?:png|jpe?g|gif|webp|avif|svg|mp4|webm|mp3|wav|woff2?|json|glb))(?=["')])/gi,async m=>{try{return m[1]+await data(new URL(m[2],dir).href);}catch(e){return null;}});
+    map[p]='data:text/html;charset=utf-8,'+encodeURIComponent(h.replace(/<head[^>]*>/i,m=>m+'<script>window.SD_LOOK_SRC='+JSON.stringify(lookSrc)+'</'+'script>'));
+  }catch(e){missing.add(p);}}
+  let n=0;for(const [u,live] of want){say('Media '+(++n)+' of '+want.size+'…');const key=u.startsWith(root)?decodeURIComponent(u.slice(root.length)):u;
+    try{const r=await data(u);if(!/^data:text\/html/.test(r))map[key]=r;}catch(e){if(live)(key===u?remote:missing).add(key);}}
+  html=await all(html,/(<script type="importmap">)(\s*\{[^<]*\}\s*)(<\/script>)/g,async m=>{say('Three.js…');return m[1]+await importmap(m[2],words)+m[3];});
+  html=await inline(html,page);
+  // Paths stay as written in the slides; this swaps each one for its embedded copy the moment an element asks for it.
+  const mine={};['sd-cfg','sd-annos'].forEach(k=>{const v=localStorage.getItem(k);if(v!=null)mine[k]=v;});
+  const shim='('+function(M,mine,id){
+    try{if(!localStorage.getItem(id)){localStorage.setItem(id,'1');for(var s in mine)localStorage.setItem(s,mine[s]);}}catch(e){}  // once: later changes on that machine stay
+    var B={},dir=document.baseURI.split(/[?#]/)[0].replace(/[^/]*$/,'');
+    function find(u){if(!u||/^(data|blob|javascript):|^#/.test(u))return null;var m=/^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(u),k=u.split('#')[0];
+      if(!M[k]){try{k=new URL(m[1],dir).href;if(k.indexOf(dir)===0)k=k.slice(dir.length);k=decodeURIComponent(k);}catch(e){return null;}}
+      if(!Object.prototype.hasOwnProperty.call(M,k))return null;
+      if(!B[k]){var d=M[k],c=d.indexOf(','),h=d.slice(5,c),t=/;base64$/.test(h),s=t?atob(d.slice(c+1)):decodeURIComponent(d.slice(c+1)),a=s;
+        if(t){a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);}
+        B[k]=URL.createObjectURL(new Blob([a],{type:h.replace(/;base64$/,'')}));}
+      return B[k]+(m[3]||'');}
+    window.SD_ASSET=function(u){return find(u)||u;};
+    function css(s){return s.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g,function(a,q,u){var r=find(u);return r?'url("'+r+'")':a;});}
+    var A=['src','poster','href','xlink:href','data-src'];
+    function fix(e){if(e.nodeType!==1)return;A.forEach(function(a){var v=e.getAttribute(a),r=v&&!(a==='href'&&e.tagName==='A')&&find(v);if(r)e.setAttribute(a,r);});
+      var s=e.getAttribute('style');if(s&&s.indexOf('url(')>=0){var t=css(s);if(t!==s)e.setAttribute('style',t);}
+      if(e.tagName==='STYLE'&&e.textContent.indexOf('url(')>=0){var c=css(e.textContent);if(c!==e.textContent)e.textContent=c;}}
+    new MutationObserver(function(L){L.forEach(function(m){if(m.type==='attributes')fix(m.target);else m.addedNodes.forEach(function(n){fix(n);if(n.querySelectorAll)n.querySelectorAll('[src],[href],[poster],[data-src],[style],style,image').forEach(fix);});});})
+      .observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:A.concat('style')});
+    var f=window.fetch;window.fetch=function(u,o){return f(typeof u==='string'?window.SD_ASSET(u):u,o);};
+  }+')('+[map,mine,'sd-inline-'+Date.now()].map(x=>JSON.stringify(x).replace(/</g,'\\u003c')).join(',')+');';
+  html=html.replace(/<head[^>]*>/i,m=>m+'\n<script id="sd-inline">'+shim+'</'+'script>');
+  say('');
+  return {blob:new Blob([html],{type:'text/html'}),files:Object.keys(map).length,missing:[...missing],remote:[...remote]};
+}
+function openExportModal(){
+  const modal=document.getElementById('export-modal'),box=document.getElementById('export-box'),local=location.protocol==='file:';
+  box.innerHTML=`<div class="em-title">Take it offline</div>
+<div class="em-sub">For the venue whose Wi-Fi you have not met yet</div>
+<div class="em-section"><h4>One file</h4>
+<p class="em-p">${local?'This page was opened from a file, and a browser will not let it read its own images. Use the folder below, or open the deck over http and come back.':'The deck, its fonts, Three.js, every slide module, image and video in a single HTML file. Good for email and for a machine you do not control. Your speaker notes, Settings and Move Mode changes are in it too.'}</p></div>
+<div class="em-section"><h4>A folder, checked</h4>
+<pre>python3 tools/bundle_offline.py --out ~/Desktop/my-talk</pre>
+<p class="em-p">The better choice for a deck with a lot of video. It copies the deck, stores every remote file next to it, then opens the copy with the network cut off and walks every slide to prove it works. Settings and Move Mode changes stay in this browser, so save those into the deck first.</p></div>
+<div class="em-tip">Embedded websites and YouTube videos need a connection whichever you choose. Both exports list the ones they find.</div>
+<div class="em-actions"><button class="em-btn" id="em-close">Close</button><button class="em-btn primary" id="em-inline"${local?' disabled':''}>Make one file</button></div>
 <div class="em-progress" id="em-progress"></div>`;
   modal.classList.add('open');
   box.querySelector('#em-close').addEventListener('click',()=>modal.classList.remove('open'));
-  modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('open');});
+  modal.onclick=e=>{if(e.target===modal)modal.classList.remove('open');};
   box.querySelector('#em-inline').addEventListener('click',runInlineExport);
 }
-
 async function runInlineExport(){
-  const prog=document.getElementById('em-progress');
-  const btn=document.getElementById('em-inline');
+  const prog=document.getElementById('em-progress'),btn=document.getElementById('em-inline'),e2=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
   btn.disabled=true;
-  prog.textContent='Fetching external resources...';
   try{
-    // Clone the document
-    const html=document.documentElement.cloneNode(true);
-    // Inline Google Fonts
-    const fontLinks=html.querySelectorAll('link[href*="fonts.googleapis"]');
-    for(const link of fontLinks){
-      try{
-        prog.textContent='Fetching fonts from '+link.href.substring(0,60)+'...';
-        const resp=await fetch(link.href);
-        const css=await resp.text();
-        // Fetch each woff2 url and convert to base64
-        const urls=[...css.matchAll(/url\(([^)]+)\)/g)].map(m=>m[1]);
-        let inlinedCSS=css;
-        for(const url of urls){
-          try{
-            const fontResp=await fetch(url);
-            const blob=await fontResp.blob();
-            const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(blob);});
-            inlinedCSS=inlinedCSS.replace(url,b64);
-          }catch(e){/* skip individual font */}
-        }
-        const style=document.createElement('style');
-        style.textContent=inlinedCSS;
-        link.parentNode.replaceChild(style,link);
-      }catch(e){/* skip font link */}
-    }
-    // Inline QR codes
-    const qrImgs=html.querySelectorAll('img[src*="api.qrserver"]');
-    for(const img of qrImgs){
-      try{
-        prog.textContent='Fetching QR code...';
-        const resp=await fetch(img.src);
-        const blob=await resp.blob();
-        const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(blob);});
-        img.src=b64;
-      }catch(e){/* skip */}
-    }
-    // Remove preconnect links
-    html.querySelectorAll('link[rel="preconnect"]').forEach(l=>l.remove());
-    // Build download blob
-    prog.textContent='Building self-contained file...';
-    const blob=new Blob(['<!DOCTYPE html>\n'+html.outerHTML],{type:'text/html'});
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement('a');a.href=url;a.download='spatial-deck-offline.html';
-    a.style.cssText='display:inline-block;margin-top:10px;color:var(--teal);font-weight:600;font-size:.82rem;text-decoration:underline;cursor:pointer;';
-    a.textContent='Download spatial-deck-offline.html ('+Math.round(blob.size/1024)+' KB)';
-    prog.textContent='';
-    prog.appendChild(a);
-    btn.disabled=false;
-  }catch(e){
-    prog.textContent='Error: '+e.message;
-    btn.disabled=false;
-  }
+    const r=await buildStandalone(m=>{prog.textContent=m;}),a=document.createElement('a'),name=(document.title||'deck').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-offline.html';
+    a.href=URL.createObjectURL(r.blob);a.download=name;a.className='em-dl';a.textContent=`Download ${name} (${_bytes(r.blob.size)})`;
+    const list=(t,l)=>l.length?`<div class="em-warn"><b>${t}</b>${l.map(x=>'<br>'+e2(x)).join('')}</div>`:'';
+    prog.innerHTML=list('Still needs a connection:',r.remote)+list('Could not be read, so not included:',r.missing);prog.prepend(a);
+  }catch(e){prog.textContent='Export failed: '+e.message;}
+  btn.disabled=false;
 }
 
 // Hook export button
@@ -2729,11 +3122,12 @@ document.getElementById('cfg-export')?.addEventListener('click',openExportModal)
 const _origUpdateHUD=updateHUD;
 updateHUD=function(){
   _origUpdateHUD();
-  // Start timer on first real advance
-  if(!_firstAdvance&&current>1){
+  // Start timer on the first real advance: not when a deep link or a reload opens the deck on slide 12
+  if(!_firstAdvance&&current>1&&window._sdBooted){
     _firstAdvance=true;
     startTalkTimer();
   }
+  stageChanged();
   // Update notes
   sendNotesUpdate();
   if(_notesDrawerOpen)updateNotesDrawer();
@@ -3127,8 +3521,7 @@ function _renderTopbar(){
   document.getElementById('na-slide-num').textContent=String(num).padStart(2,'0')+'/'+String(visible.length).padStart(2,'0');
   // Next preview — find next visible non-settings slide
   let nextIdx=idx;
-  for(let i=1;i<=total;i++){
-    const cand=(idx+i)%total;
+  for(let cand=idx+1;cand<total;cand++){
     const sl=allSlides[cand];
     if(sl.dataset.hidden==='1'||sl.dataset.type==='settings')continue;
     nextIdx=cand;break;
@@ -3145,7 +3538,7 @@ function _renderTopbar(){
   _updateSlidePreview();
 }
 function _updatePacingDisplay(){
-  const elapsedSec=_talkStartTime?Math.floor((Date.now()-_talkStartTime)/1000):0;
+  const elapsedSec=Math.floor(talkElapsed());
   document.getElementById('na-elapsed').textContent=_fmtMS(elapsedSec);
   const targetISO=_notesMeta.target_finish||_notesView.target;
   const tLine=document.getElementById('na-target-line');
@@ -3199,11 +3592,9 @@ function _updateNavBarVisibility(){
 function naAdvance(dir){
   if(_notesView.editing||_notesView.docOpen)return;
   const total=allSlides.length;
-  let n=current;
-  for(let i=0;i<total;i++){
-    n=(n+dir+total)%total;
-    if(allSlides[n].dataset.hidden!=='1'&&allSlides[n].dataset.type!=='settings')break;
-  }
+  let n=current+dir;
+  while(n>=0&&n<total&&(allSlides[n].dataset.hidden==='1'||allSlides[n].dataset.type==='settings'))n+=dir;
+  if(n<0||n>=total){naToast(dir>0?'Last slide':'First slide');return;}
   goTo(n);
   if(_notesView.locked){_pushClickerState();}
 }
@@ -3223,15 +3614,15 @@ function naStartPause(){
     startTalkTimer();_notesView.timerRunning=true;btn.textContent='⏸';btn.classList.add('active');_requestWakeLock();
   }else if(_notesView.timerRunning){
     // pause: snapshot elapsed, stop interval
-    _notesView._pausedAt=Date.now();_notesView.timerRunning=false;clearInterval(_timerInterval);_timerInterval=null;btn.textContent='▶';btn.classList.remove('active');
+    talkPause();_notesView.timerRunning=false;btn.textContent='▶';btn.classList.remove('active');
   }else{
     // resume: shift _talkStartTime forward by paused gap
-    const gap=Date.now()-(_notesView._pausedAt||Date.now());_talkStartTime+=gap;_notesView.timerRunning=true;_timerInterval=setInterval(updateTimers,1000);btn.textContent='⏸';btn.classList.add('active');_requestWakeLock();
+    talkResume();_notesView.timerRunning=true;btn.textContent='⏸';btn.classList.add('active');_requestWakeLock();
   }
   _updatePacingDisplay();
 }
 function naReset(){
-  _talkStartTime=null;clearInterval(_timerInterval);_timerInterval=null;_notesView.timerRunning=false;_wpmSamples=[];_adaptiveWpm=null;_notesPrevAdvance={idx:null,t:null};_lastVibMinute=-1;_lastVibTenSec=-1;
+  talkReset();_notesView.timerRunning=false;_wpmSamples=[];_adaptiveWpm=null;_notesPrevAdvance={idx:null,t:null};
   const btn=document.getElementById('na-timer-btn');btn.textContent='▶';btn.classList.remove('active');
   _updatePacingDisplay();
   document.getElementById('na-elapsed').textContent='00:00';
@@ -3544,7 +3935,7 @@ if(_notesParam){
   setTimeout(initNotesMode,200);
 }else{
   // Main deck — still load notes overrides + cache so calibration data, etc. apply
-  setTimeout(initLaptopClickerListener,400);
+  if(!_params.has('preview'))setTimeout(initLaptopClickerListener,400);
   // Hook _onSlideChange even on laptop so adaptive WPM data can be gathered if you ever switch to ?notes mid-talk
   const _origUH2=updateHUD;updateHUD=function(){_origUH2();_onSlideChange(current);};
 }
@@ -3628,12 +4019,117 @@ if(_notesParam){
   if(_ogGoTo){window.goTo=function(){if(activeFs)exitFs();return _ogGoTo.apply(this,arguments);};}
 })();
 
+// =====================================================================
+// FEATURE: STAGE SAFETY — blackout, resume, screen + cursor hygiene
+// What goes wrong in front of an audience: a clicker's blank button that does nothing, its "start show" button (F5)
+// reloading the page, a crash that loses the slide and the clock, a laptop that dims, a cursor parked on the slide.
+// =====================================================================
+const _quietMode=_params.has('print')||_params.has('shot')||_params.has('preview');  // renders, not a talk
+const _stageMode=!_quietMode&&!_notesParam&&_paramMode!=='edit';                    // a deck someone may be presenting
+// stageChanged(): anything the presenter should know about changed (slide, step, blackout, clock). Layers listen for
+// 'sd:stage' instead of patching goTo.
+let _stageT=0;
+function stageChanged(){if(_quietMode||_stageT)return;_stageT=setTimeout(()=>{_stageT=0;document.dispatchEvent(new CustomEvent('sd:stage',{detail:stageState()}));_saveLive();},0);}
+function stageState(){const ss=slideSteps.get(allSlides[current]);return{slide:current,step:ss?ss.current:0,steps:ss?ss.steps.length:0,blank:window._sdBlank||'',running:!!_talkStartTime&&!_talkPausedAt,paused:!!_talkPausedAt,elapsed:talkElapsed()};}
+// ── Blackout: B or . = black, W or , = white (every clicker's blank button sends one of these) ──
+let _blankVids=[];
+function setBlank(mode){mode=mode==='black'||mode==='white'?mode:'';if(mode===(window._sdBlank||''))return;
+  const was=window._sdBlank;window._sdBlank=mode;let el=document.getElementById('sd-blank');
+  if(!el){el=document.createElement('div');el.id='sd-blank';el.setAttribute('aria-hidden','true');document.body.appendChild(el);}
+  el.className=mode;
+  const sl=allSlides[current];
+  if(mode&&!was){_blankVids=[...sl.querySelectorAll('video')].filter(v=>!v.paused&&!v.ended);_blankVids.forEach(v=>v.pause());}
+  else if(!mode){_blankVids.forEach(v=>{if(v.closest('.slide.active'))v.play().catch(()=>{});});_blankVids=[];}
+  stageChanged();}
+// A video that starts behind the curtain (autoplay after a reload) waits for the slide.
+document.addEventListener('play',e=>{const v=e.target;if(!window._sdBlank||v.tagName!=='VIDEO'||!v.closest('.slide.active'))return;v.pause();if(!_blankVids.includes(v))_blankVids.push(v);},true);
+function toggleBlank(mode){setBlank(window._sdBlank===mode?'':mode);}
+const _NAV_KEYS=['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','PageDown','PageUp','Enter','Escape','Backspace','Home','End'];
+let _unblankedAt=-1e9;
+document.addEventListener('keydown',e=>{
+  if(!_stageMode||e.target.closest('input,textarea,select,[contenteditable]')||window._moveMode||document.body.classList.contains('annotate-mode'))return;
+  const plain=!e.metaKey&&!e.ctrlKey&&!e.altKey;
+  // F5 and Shift+F5 are what a clicker's play button sends. During a talk they would reload the deck on the projector;
+  // Ctrl/Cmd+R still reloads.
+  if(e.key==='F5'&&plain&&_talkStartTime&&!_talkPausedAt){e.preventDefault();e.stopImmediatePropagation();return;}
+  // The first press after a blackout only brings the slide back; it never advances behind the curtain.
+  // Nor may anything open there: '/' sits next to '.', and a search field you cannot see would swallow every key.
+  if(window._sdBlank&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='f'){e.preventDefault();e.stopImmediatePropagation();setBlank('');return;}
+  if(!plain)return;
+  if(window._sdBlank&&(_NAV_KEYS.includes(e.key)||(e.key.length===1&&!/[bwfn.,]/i.test(e.key)))){e.preventDefault();e.stopImmediatePropagation();setBlank('');return;}
+  if(e.repeat)return;
+  if(e.key==='b'||e.key==='B'||e.key==='.'){e.preventDefault();e.stopImmediatePropagation();toggleBlank('black');}
+  else if(e.key==='w'||e.key==='W'||e.key===','){e.preventDefault();e.stopImmediatePropagation();toggleBlank('white');}
+  else if(e.key==='f'||e.key==='F'){e.preventDefault();toggleFullscreen();}
+},true);
+['touchend','click','dblclick'].forEach(t=>document.addEventListener(t,e=>{if(!window._sdBlank&&!(t==='dblclick'&&performance.now()-_unblankedAt<700))return;e.preventDefault();e.stopImmediatePropagation();setBlank('');_unblankedAt=performance.now();},{capture:true,passive:false}));  // the first click of a double-click lifts the curtain; its second half must not advance
+function toggleFullscreen(){const d=document,el=d.documentElement;if(d.fullscreenElement){d.exitFullscreen().catch(()=>{});return;}
+  if(el.requestFullscreen)el.requestFullscreen({navigationUI:'hide'}).catch(()=>{});}
+// ── Resume: slide, step and clock survive a reload; after a crash or a closed tab the deck offers them back ──
+const _liveKey='sd-live:'+location.pathname;
+const LIVE_RELOAD_MAX=6*3600e3,LIVE_OFFER_MAX=30*60e3;
+let _lastLive='',_ownLive=false;  // _ownLive: the saved talk is this tab's, so this tab may clear it. A fresh tab must leave a crashed talk alone
+// Which slides this deck has, and which cuts each is in, as one number.
+function _deckSig(){if(_deckSig.v===undefined)_deckSig.v=[...slideKeys().map((k,i)=>k+'|'+_cuts.filter(c=>_slideIn(i,c.id)).map(c=>c.id)).join('\n')].reduce((h,c)=>(h*31+c.codePointAt(0))|0,7);return _deckSig.v;}
+function _saveLive(){if(!_stageMode||!window._sdBooted)return;
+  const st=stageState(),d={v:1,slide:st.slide,step:st.step,blank:st.blank,start:_talkStartTime,pausedAt:_talkPausedAt,from:_talkFrom,slideEl:_slideEl,slideAt:_slideAt,cut:_cut,cutMin:_cutMin,sig:_deckSig(),hid:allSlides.reduce((a,s,i)=>{if(s.dataset.hidden==='1')a.push(s.dataset.cut==='1'?-i:i);return a;},[]),run:_run&&{id:_run.id,el:_run.el,at:_run.at},ts:Date.now()};
+  const j=JSON.stringify(d);_lastLive=j;
+  try{sessionStorage.setItem(_liveKey,j);if(_talkStartTime)localStorage.setItem(_liveKey,j);else if(_ownLive)localStorage.removeItem(_liveKey);_ownLive=!!_talkStartTime;}catch(e){}}
+function _readLive(store){try{const d=JSON.parse(store.getItem(_liveKey)||'null');return d&&d.v===1&&Number.isInteger(d.slide)&&d.slide>0&&d.slide<total?d:null;}catch(e){return null;}}
+function _applyLive(d){
+  // Hidden slides are saved by number, which only means something while the deck is the one they were saved from. After an
+  // edit the saved cut is worked out again from the slides' own `only`.
+  if(d.start||!_params.has('cut')||d.cut===_cut){const cut=_cuts.some(c=>c.id===d.cut);
+    if(d.sig===_deckSig()&&Array.isArray(d.hid)){if(cut)_cut=d.cut;allSlides.forEach((s,i)=>{const c=i>0&&d.hid.includes(-i),h=c||d.hid.includes(i);if(h)s.dataset.hidden='1';else delete s.dataset.hidden;if(c)s.dataset.cut='1';else delete s.dataset.cut;});_syncSections();}
+    else if(cut)applyCut(d.cut,true);
+    if(cut)_cutMin=d.start?d.cutMin||0:+_cuts.find(c=>c.id===d.cut).minutes||0;_syncSections();}
+  if(d.run){const r=readRuns().find(x=>x.id===d.run.id);_run={id:d.run.id,el:d.run.el,at:d.run.at,secs:r?r.secs:{},target:r?r.target:talkTarget(),cut:_cut};}
+  if(d.start){clearInterval(_timerInterval);_talkStartTime=d.start;_talkPausedAt=d.pausedAt||null;_talkFrom=d.from||1;_slideEl=d.slideEl||0;_slideAt=d.slideAt!=null?d.slideAt:d.slide;_firstAdvance=true;_timerInterval=_talkPausedAt?null:setInterval(updateTimers,1000);}
+  goTo(d.slide);if(d.step)setTimeout(()=>{if(current===d.slide)showStep(d.step);},60);stageChanged();}
+function _offerResume(d){
+  const el=document.createElement('div');el.id='sd-resume';el.innerHTML=`<button type="button" class="yes">Resume at slide ${d.slide} &middot; ${fmtTime(((d.pausedAt||Date.now())-d.start)/1000)}</button><button type="button" class="no" aria-label="Dismiss">&times;</button>`;
+  document.body.appendChild(el);const close=()=>{el.remove();clearTimeout(t);document.removeEventListener('sd:stage',onNav);};
+  const onNav=()=>{if(current!==at)close();};const at=current,t=setTimeout(close,20000);document.addEventListener('sd:stage',onNav);
+  el.querySelector('.yes').addEventListener('click',e=>{e.stopPropagation();close();_applyLive(d);});
+  el.querySelector('.no').addEventListener('click',e=>{e.stopPropagation();close();try{localStorage.removeItem(_liveKey);}catch(_){}});}
+function bootResume(){
+  if(!_stageMode){window._sdBooted=true;return;}
+  let nav='';try{nav=performance.getEntriesByType('navigation')[0].type;}catch(e){}
+  const age=d=>Date.now()-d.ts,same=nav==='reload'?_readLive(sessionStorage):null,crash=_readLive(localStorage);
+  if(same&&age(same)<LIVE_RELOAD_MAX&&(current===same.slide||!location.hash)){_applyLive(same);if(same.blank)setBlank(same.blank);}  // a screen you blacked out stays black; after a crash, Resume shows the slide
+  if(crash&&crash.start&&age(crash)<LIVE_OFFER_MAX&&!(current===1&&crash.slide===1)&&!(same&&same.start))_offerResume(crash);
+  window._sdBooted=true;
+  setInterval(()=>{if(_talkStartTime&&!_talkPausedAt)_saveLive();},5000);
+  addEventListener('pagehide',_saveLive);  // a reload in the same instant as a press: the address already says the new slide, so the saved one must too
+}
+// ── Keep the projector awake while the clock runs; hide a resting cursor ──
+let _deckLock=null;
+async function _deckWake(){if(!_stageMode||!_talkStartTime||_talkPausedAt||_deckLock||!('wakeLock' in navigator)||document.visibilityState!=='visible')return;
+  try{_deckLock=await navigator.wakeLock.request('screen');_deckLock.addEventListener('release',()=>{_deckLock=null;});}catch(e){}}
+document.addEventListener('sd:stage',_deckWake);document.addEventListener('visibilitychange',_deckWake);
+(function(){if(!_stageMode)return;let t=null;const show=()=>{document.body.classList.remove('cursor-idle');clearTimeout(t);t=setTimeout(()=>{if(document.body.classList.contains('presentation-mode'))document.body.classList.add('cursor-idle');},2500);};
+  document.addEventListener('mousemove',show,{passive:true});document.addEventListener('mousedown',show,{passive:true});})();
+
 // Init — ?edit with no hash → land on slide 0 (settings) so user can configure first
+if(_cuts.length&&!applyCut(_params.get('cut')))applyCut(_cut);
 updateHUD();
 {
   const _hasHash=!!location.hash.replace('#','');
   const _isEdit=new URLSearchParams(location.search).has('edit');
   if(!_hasHash&&_isEdit){goTo(0);}else{goToFromHash();}
+  bootResume();
+}
+// ?preview: show exactly the slide and step the presenter window asks for; no sound, no input, no saved state.
+if(window._previewMode!==null){
+  document.body.classList.add('preview-mode','presentation-mode');window._sdCfg.transition='none';document.body.classList.remove('vertical-mode');window._verticalMode=false;window.AudioContext=window.webkitAudioContext=undefined;
+  document.querySelectorAll('#deck video').forEach(v=>{v.muted=true;if(window._previewMode==='next'){v.autoplay=false;v.removeAttribute('autoplay');v.pause();}});
+  document.querySelectorAll('#deck iframe').forEach(f=>{if(f.dataset.sdFrame)return;const ph=document.createElement('div');ph.className='sd-iframe-ph';ph.innerHTML='<span class="ph-kicker">embedded content</span><span></span>';ph.lastChild.textContent=f.src;ph.style.minHeight='200px';f.replaceWith(ph);});
+  ['keydown','click','dblclick','touchstart','touchend'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();e.stopImmediatePropagation();},{capture:true,passive:false}));
+  addEventListener('message',e=>{const d=e.data;if(!d||d.sdc!==1||d.type!=='show'||e.source!==parent)return;const n=d.slide|0,k=d.step|0;
+    const ss=()=>slideSteps.get(allSlides[current]);
+    if(n!==current){goTo(n);if(k)setTimeout(()=>{if(current===n)showStep(k);},0);return;}
+    const now=ss()?ss().current:0;if(window._previewMode==='live'&&k===now+1)advanceStep();else if(k!==now&&!showStep(k)){const m=current;goTo(m?0:1);goTo(m);if(k)showStep(k);}});
+  setTimeout(()=>parent.postMessage({sdc:1,type:'preview-ready'},'*'),0);
 }
 
 // =====================================================================

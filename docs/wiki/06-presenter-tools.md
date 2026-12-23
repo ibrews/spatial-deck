@@ -6,23 +6,72 @@ Spatial Deck has a full suite of presenter-facing tools: a floating popup with n
 
 ## Presentation Mode
 
-Press `H` to hide all UI chrome for a clean audience-facing view. Press `H` again to bring it back. This is the key you press right before going up to the podium.
+The deck opens this way: no UI chrome, a clean audience-facing view. `H` brings the chrome back and hides it again; with `?edit` it starts visible.
 
 ---
 
-## Presenter Popup (`N`)
+## Stage Safety
 
-Press `N` to open a second browser window synchronized to your main deck. Shows:
+What the deck does so a live talk survives the usual accidents:
 
-- **Current slide title and notes**
-- **Next slide preview** (thumbnail)
-- **Elapsed time** (MM:SS, starts on first navigation)
-- **Estimated remaining time** (based on notes duration)
-- **Pacing indicator**: 🟢 on pace · 🟡 running long · 🔴 significantly over time
+| Accident | What happens |
+|---|---|
+| One click too many on the last slide | The slide stays. (`?loop` wraps, for a kiosk.) |
+| Two fast clicks during an animation on a slide module | The first press finishes the animation, the next one advances, so a beat is never skipped. |
+| One click too many inside a multi-step slide | `←` undoes the last step. Hand-written `slideSteps` need a `reset()` for this; without one `←` goes to the previous slide as before. |
+| Clicker's blank button (`B` or `.`) | Black screen, videos on the slide pause. The next press only restores the slide. `W` or `,` is white. |
+| Clicker's play button (`F5`) | Ignored while the talk clock runs. `Cmd/Ctrl+R` still reloads. |
+| Page reload | Same slide, same step, clock still running. A screen you blacked out stays black until the next press. |
+| Browser crash or closed tab | The next open offers "Resume at slide 12 · 23:10" for 20 seconds. Nothing happens unless you click it; starting to present dismisses it. Offered for 30 minutes after the talk's last sign of life. |
+| Laptop dims mid-talk | The deck holds a screen wake lock while the clock runs (needs `https://`, `localhost` or `file://`). |
+| Mouse cursor parked on the slide | Hidden after 2.5 seconds without movement. |
 
-The popup syncs via `BroadcastChannel` — it must be in the same browser on the same machine. Open it before you start presenting; it won't catch navigation it misses.
+The clock starts on your first real advance from the cover, not when a deep link opens the deck on slide 12.
 
-> **Two-screen setup**: put the popup on your laptop screen, `index.html` full-screen on the projector.
+---
+
+## Presenter Window (`N`)
+
+Press `N` on the deck. A second window opens; drag it to your laptop screen and put the deck on the projector (`F` for
+fullscreen).
+
+| Part | What it tells you |
+|---|---|
+| Two previews | The live slide, and exactly what your next click does: the next *step* on this slide, or the next slide. Both are this same deck, laid out at the projector window's size, so they match what the audience sees. |
+| Notes | Large, with `A−` / `A+` (or `-` / `+`). `↑` `↓` scroll. |
+| Clock | Starts when you leave the cover, or press **Start**. **Reset** needs a second press. |
+| Pace | "1:20 behind" or "On pace": your clock against the plan for the slide you are on, from the notes' length. |
+| Ends | The wall-clock time you will finish, and how far that is over or under your slot. |
+| Slot | Taken from `AGENDA.time`; type another number to change it. It is remembered per deck in this browser. |
+| Strip | Every slide, as wide as its planned time, colored by chapter. White is where you are, the amber marker is where the clock says you should be. Click to jump. |
+
+**Every key works in either window.** A clicker types into whichever window has focus, so the presenter window answers
+the same keys as the deck: next, back, `B`, `W`, `Home`, `End`. `/` or `G` opens a slide picker (number or words) that
+the audience does not see, which is the fast way back to a slide in Q&A.
+
+If you reload the deck, the window reconnects by itself. If the deck stops answering for five seconds, it says so. It
+works from `file://` too. On a very heavy deck, turn **Previews** off: they load the deck twice more.
+
+---
+
+## Rehearsing (the Timing page)
+
+Start the clock, give the talk, then press **Timing** in the presenter window.
+
+- Each run is a column: the time you spent on every slide next to the plan. The heading names the slides that ran longest over what their notes suggest.
+- **Plan from this run** makes your real pace the plan. The strip, "behind" and "Ends at" then follow how you talk instead of a word count. A slide the run skipped keeps its own time.
+- **Copy as a table** gives you Markdown for your notes.
+- A run counts after one minute and three slides. The closing slide is left out, because questions happen there.
+- Runs are matched by slide title, so adding or moving slides keeps them. Renaming a slide starts it afresh. They stay in this browser, 12 at most, and are saved every few seconds.
+
+Where the plan comes from, first match wins: a run you chose, `secs` on the slide, the notes at 150 words per minute.
+
+## Running Late
+
+- **Shorter cut:** with `CUTS` in the deck, the menu next to Start shows when each cut would end if you switched now. Choosing one drops slides ahead of you only. Your slot does not change, and slides you have passed do not move.
+- **One slide:** press `/`, then **Skip** beside it. **Keep** brings it back. The audience sees neither.
+
+Both survive a reload. How to mark slides for a cut: [Content Authoring](02-content-authoring.md#length-cuts).
 
 ---
 
@@ -40,6 +89,31 @@ Press `Shift+P` to enter split view:
 - Toggle off with `Shift+P` again
 
 This is useful on a laptop where you want notes visible at all times without a second window.
+
+---
+
+## Phone Remote (`tools/present.py`)
+
+```bash
+python3 tools/present.py                                       # this repo's deck
+python3 tools/present.py --html ~/Desktop/my-talk/index.html   # an offline folder, for example
+```
+
+1. The deck opens on this computer. Press `N` for the presenter window and move that window to your own screen.
+2. Click **Phone** there and scan the code. The terminal prints the same address if you would rather type it.
+3. Read and press on the phone. The clicker, the keyboard and the presenter window keep working next to it, and more than one phone can connect.
+
+| Question | Answer |
+|---|---|
+| Which network? | Any network that lets the phone reach the laptop. Guest Wi-Fi often blocks that. Your phone's hotspot, with the laptop joined to it, does not depend on the venue and needs no data |
+| What if it drops? | The phone turns red at the top and ignores presses until the laptop answers again. A press is never saved up and sent late |
+| Who can control the deck? | This computer, and anyone who has the address from this run. The key is random and changes every time you start the tool. A phone cannot load `tools/`, dotfiles, credentials, or anything a symlink in the deck's folder points to elsewhere, so pictures linked in that way are missing from its **Previews**. It travels over plain http, so prefer your own hotspot to an open network |
+| Two deck tabs open? | The phone follows the one opened last. Go back to the other (click or press a key in it) and the phone follows that one |
+| Does the phone stay awake? | Not by itself. Browsers allow that only over https, so set auto-lock to Never before you start |
+| Slide pictures on the phone? | Off at first, because each one is a full copy of the deck. Turn **Previews** on if the phone can take it |
+| Wrong address in the code? | Start again with `--ip 192.168.x.x`. The terminal lists the other addresses it found |
+
+Use this for driving a talk. Use `?notes` (next section) to edit notes on the phone and sync them through a Google Sheet.
 
 ---
 

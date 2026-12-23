@@ -40,7 +40,7 @@ index.html
     ├── Slide grid
     ├── Speaker notes + presenter popup
     ├── Duration estimator
-    └── Offline export helper
+    └── Offline export (one file) + built-in QR codes
 ```
 
 ---
@@ -56,6 +56,8 @@ index.html
 - `<br>` and `<br><br>` work in taglines (double = paragraph gap)
 - `\n` in bullets renders as `<br>`
 - `notes` field is optional; used by speaker notes system
+
+Offline tooling reads `SECTIONS`, `AGENDA`, and `TAKEAWAYS` as data literals via `tools/deck_data.py`. Use strings, numbers, arrays, objects, booleans, or null in these declarations. Comments, unquoted keys, and trailing commas are supported. Keep executable slide behavior in the builders and modules.
 
 ### Slide Types & dataset Attributes
 - `dataset.type`: `'settings'`, `'cover'`, `'lesson'`, `'case'`, `'bonus'`, `'map'`, `'close'`
@@ -92,7 +94,12 @@ index.html
 
 ### Navigation
 - `goTo(n)` — main navigation function, handles animations + per-slide-type hooks
-- `nextVisible(from, dir)` — skips hidden slides
+- `nextVisible(from, dir)` — skips hidden slides (and wraps; the hold at both ends is in `goNext`/`goPrev`, `?loop` turns it off)
+- `forward()` / `backward()` — every human next/back goes through these: complete the running beat (`SD.completeCurrent`), else step, else slide. Never call `advanceStep()`+`goNext()` from a new input handler.
+- `showStep(k)` — put the active slide on step k without replaying motion (`SD.replay` for modules; hand-written steps need `reset()` to go back)
+- `setBlank('black'|'white'|'')`, `talkPause/talkResume/talkReset/talkElapsed()`, `stageState()`; `document` fires `sd:stage` (detail = stageState) after any slide/step/blank/clock change
+- Live state is saved under `sd-live:<pathname>` (sessionStorage for reloads, localStorage for the crash offer). `?print`, `?shot`, `?notes`, `?edit` never read or write it.
+- Browser tests: `node --test tools/tests/*.browser.mjs` (needs playwright, or `PLAYWRIGHT_CORE` + `CHROME_BIN`); `SD_SHOTS=/dir` saves screenshots
 - `current` = index into `allSlides` array
 - `total` = `allSlides.length`
 - URL hash: `#N` jumps to slide N (0-indexed, settings=0, cover=1). `#0` and `#00` both go to settings
@@ -173,7 +180,13 @@ index.html
 
 ### Speaker Notes
 - `notes` field in SECTIONS config (string)
-- `N` key opens presenter popup (BroadcastChannel sync)
+- `N` key opens the presenter window: `_consoleHTML()` writes a shell into a pop-up; `_consoleApp()` runs in it and must not use anything from the deck's scope (it is injected with `toString`). Protocol: `{sdc:1,type:'hello'|'cmd'}` up, `{sdc:1,type:'deck'|'state'}` down, over postMessage only, so it works from `file://` and after a deck reload. The deck obeys a window it opened (`e.source.opener===window`), nothing else. New remote controls: add to `STAGE_CMDS`
+- Pace: `talkPlan()` (planned seconds per slide, frozen at 150 wpm), `talkTarget()` (slot), `talkPace()` (behind / finish). Call `talkPlanReset()` after changing notes or durations
+- Cuts: `CUTS` + `only` on a chapter or case → `applyCut(id)` sets `dataset.hidden` and marks it `dataset.cut`, so a cut never un-hides what the author hid. During a talk it touches only slides after `current` and leaves the slot alone. Anything that counts chapters for the audience must use `_liveSections()`, not `SECTIONS`
+- Rehearsals: `markRun()` credits elapsed time to the slide on screen (`sd-runs:<path>`, keyed by type and title); `planFrom(id)` stores a copy in `sd-plan:<path>`; `talkPlan()` = chosen run, else `secs`, else notes. Tests: `node --test tools/tests/rehearsal.browser.mjs`
+- `?preview=live|next` — the deck as a silent copy inside the presenter window: no sound, input, saved state or remote iframes; the parent posts `{sdc:1,type:'show',slide,step}`
+- Phone remote: `tools/present.py` serves the deck on the LAN and injects `window.SD_RELAY` into the page it gives this computer only. The deck then posts `_consoleHTML(true)` plus the same `deck` / `state` messages to `/_sd/deck`, and listens on `/_sd/events?as=deck`; phones load that page from `/r`, listen on `/_sd/events?as=phone` and post `cmd` to `/_sd/cmd`. One page, two wires: change `_consoleApp` and both follow. Commands are refused, never queued, when the deck is away. New commands go in `STAGE_CMDS`, which is the whole of what a phone can do
+- Tests: `node --test tools/tests/remote.browser.mjs`
 - `Shift+N` toggles inline drawer
 - `Shift+P` toggles **split presenter view**: deck shrinks to top 58%, notes drawer pins to bottom 42% (no overlap). Auto-opens the notes drawer. Toggle again to exit.
 - Duration estimator: ~20s/bullet, ~150wpm prose, 30s default per noteless slide
@@ -269,8 +282,11 @@ python3 tools/import_video_clip.py SOURCE --start 0:00 --end 5:00 --max-mb 95 --
 - **Hide**: `Ctrl+Click` thumbnail in slide grid, or set `dataset.hidden='1'`
 
 ### Export for offline
-- Use the "📦 Export for Offline" button in Settings
-- Or manually download Three.js + fonts (see README)
+- Folder: `python3 tools/bundle_offline.py --out <dir>` copies the deck, stores remote files under `offline/`, then walks every slide in headless Chrome with all hosts blocked
+- One file: "📦 Export for Offline" in Settings → `buildStandalone()`. It works from the fetched source, never the live DOM. A shim at the top of `<head>` holds every asset as a data: URL and swaps `src`/`href`/`poster`/`url()` when an element asks for one; `window.SD_ASSET` does the same for module frames
+- Three.js goes into the import map as a data: URL in both. A local module file does not load from `file://`
+- QR codes come from `sdQR(text)`, built in. Never add a QR image service
+- Tests: `python3 -m unittest discover -s tools/tests` and `node --test tools/tests/offline.browser.mjs`
 
 ---
 
