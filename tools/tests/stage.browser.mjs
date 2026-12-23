@@ -122,6 +122,43 @@ test('after a crash the next open offers the talk back, and only a click takes i
   assert.equal(await p3.$('#sd-resume'), null, 'starting over dismisses the offer'); await context.close();
 });
 
+test('a crashed talk is still offered after a reload, and another tab cannot erase a paused one', async () => {
+  const { page, context } = await deckPage(b);
+  await page.goto(srv.url); await page.evaluate(() => { goTo(2); goTo(9); }); await page.waitForTimeout(150); await page.close();
+  const p2 = await context.newPage(); await p2.goto(srv.url); await p2.waitForSelector('#sd-resume');
+  await p2.reload(); await p2.waitForSelector('#sd-resume', { timeout: 3000 });
+  await p2.click('#sd-resume .yes'); assert.equal(await at(p2), '9.0');
+  await p2.evaluate(() => talkPause()); await p2.waitForTimeout(100);
+  const p3 = await context.newPage(); await p3.goto(srv.url); await p3.waitForTimeout(300); await p3.close();
+  assert.equal(await p2.evaluate(() => JSON.parse(localStorage.getItem(_liveKey))?.slide), 9);
+  await p2.evaluate(() => talkReset()); await p2.waitForTimeout(100);
+  assert.equal(await p2.evaluate(() => localStorage.getItem(_liveKey)), null, 'Reset still clears it'); await context.close();
+});
+
+test('behind a blackout nothing advances and nothing opens', async () => {
+  const { page, context } = await deckPage(b);
+  await page.goto(srv.url + '#5'); await page.waitForTimeout(200);
+  await page.keyboard.press('b'); await page.mouse.dblclick(960, 540); await page.waitForTimeout(100);
+  assert.equal(await blank(page), ''); assert.equal(await page.evaluate(() => current), 5, 'a double-click lifts the curtain and stops there');
+  await page.waitForTimeout(800); await page.mouse.dblclick(960, 540); assert.notEqual(await page.evaluate(() => current), 5, 'the next one advances');
+  for (const k of ['/', 'Control+f', 'End']) {
+    await page.evaluate(() => goTo(5)); await page.keyboard.press('b'); assert.equal(await blank(page), 'black');
+    await page.keyboard.press(k); assert.equal(await blank(page), '', k); assert.equal(await page.evaluate(() => current), 5, k);
+    assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY', k + ' opened something');
+  }
+  await context.close();
+});
+
+test('keys survive a step that throws and a field left focused on another slide', async () => {
+  const { page, context } = await deckPage(b);
+  await page.goto(srv.url + '#0'); await page.waitForTimeout(200);
+  await page.evaluate(() => { document.getElementById('cfg-ph').focus(); goTo(5); });  // as the presenter window or a phone does
+  await page.keyboard.press('b'); assert.equal(await blank(page), 'black'); await page.keyboard.press('b');
+  await page.evaluate(() => { slideSteps.set(allSlides[5], { current: 0, steps: [() => { throw new Error('boom'); }] }); });
+  await page.keyboard.press('PageDown'); assert.equal(await at(page), '5.1');
+  await page.keyboard.press('PageDown'); assert.equal(await page.evaluate(() => current), 6); await context.close();
+});
+
 test('a resting cursor hides in presentation mode and comes back on movement', async () => {
   const { page, context } = await deckPage(b);
   await page.goto(srv.url); await page.mouse.move(400, 400); await page.waitForTimeout(2700);
