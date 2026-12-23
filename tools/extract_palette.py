@@ -250,7 +250,7 @@ def main() -> int:
 
     css = emit_css(tokens, vibe, args.image.name)
     out_path = args.out or (REPO_ROOT / "tools" / f"palette-{args.image.stem}.css")
-    out_path.write_text(css)
+    out_path.write_text(css, encoding="utf-8")
     try:
         rel = str(out_path.relative_to(REPO_ROOT))
     except ValueError:

@@ -116,13 +116,13 @@ def main() -> int:
                     help="Print normalized tokens and the patched :root block, don't write.")
     args = ap.parse_args()
 
-    raw = args.input.read_text()
+    raw = args.input.read_text(encoding="utf-8")
     print(f"[1/3] Normalizing tokens via {args.model}@{args.endpoint}...", file=sys.stderr)
     tokens = normalize_tokens(raw, model=args.model, endpoint=ENDPOINTS[args.endpoint])
     print(f"[2/3] Validated. Palette: {tokens['bg']} / {tokens['text']} / "
           f"primary={tokens['primary']} secondary={tokens['secondary']}", file=sys.stderr)
 
-    html = args.html.read_text()
+    html = args.html.read_text(encoding="utf-8")
     patched = patch_html(html, tokens)
 
     if args.dry_run:
@@ -130,7 +130,7 @@ def main() -> int:
         print(new_root)
         return 0
 
-    args.html.write_text(patched)
+    args.html.write_text(patched, encoding="utf-8")
     print(f"[3/3] Wrote {args.html} ({len(patched)} bytes).", file=sys.stderr)
     return 0
 
