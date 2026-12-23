@@ -126,7 +126,13 @@ open('index.html', 'wb').write(data)
 - **"No notes on this slide":** `notes` is missing in that SECTIONS entry (`lesson.notes` and `cases[i].notes` are separate).
 - **"The deck window stopped answering":** the deck tab was closed or has crashed. Reload it and it comes back on the same slide; if you had to open it again, press `N` there for a new window.
 - **The laptop struggles:** turn **Previews** off in the presenter window. They are two more copies of the deck.
-- The window belongs to the deck that opened it, in the same browser. For a phone, use `?notes`.
+- The window belongs to the deck that opened it, in the same browser. For a phone, start the deck with `python3 tools/present.py`.
+
+## Phone Remote Problems
+
+- **The phone cannot open the address:** the network keeps devices apart, or a firewall on the laptop blocks Python. Turn on the phone's hotspot, join it from the laptop, start `present.py` again and scan the new code.
+- **"Scan the code in the presenter window":** the phone has no key, or one from an earlier run. Scan the current code.
+- **No Phone button in the presenter window:** the deck was opened from a file or another server. Use the address `present.py` prints.
 
 ---
 

@@ -71,6 +71,31 @@ This is useful on a laptop where you want notes visible at all times without a s
 
 ---
 
+## Phone Remote (`tools/present.py`)
+
+```bash
+python3 tools/present.py                                       # this repo's deck
+python3 tools/present.py --html ~/Desktop/my-talk/index.html   # an offline folder, for example
+```
+
+1. The deck opens on this computer. Press `N` for the presenter window and move that window to your own screen.
+2. Click **Phone** there and scan the code. The terminal prints the same address if you would rather type it.
+3. Read and press on the phone. The clicker, the keyboard and the presenter window keep working next to it, and more than one phone can connect.
+
+| Question | Answer |
+|---|---|
+| Which network? | Any network that lets the phone reach the laptop. Guest Wi-Fi often blocks that. Your phone's hotspot, with the laptop joined to it, does not depend on the venue and needs no data |
+| What if it drops? | The phone turns red at the top and ignores presses until the laptop answers again. A press is never saved up and sent late |
+| Who can control the deck? | This computer, and anyone who has the address from this run. The key is random and changes every time you start the tool. A phone cannot load `tools/`, dotfiles, credentials, or anything a symlink in the deck's folder points to elsewhere, so pictures linked in that way are missing from its **Previews**. It travels over plain http, so prefer your own hotspot to an open network |
+| Two deck tabs open? | The phone follows the one opened last. Go back to the other (click or press a key in it) and the phone follows that one |
+| Does the phone stay awake? | Not by itself. Browsers allow that only over https, so set auto-lock to Never before you start |
+| Slide pictures on the phone? | Off at first, because each one is a full copy of the deck. Turn **Previews** on if the phone can take it |
+| Wrong address in the code? | Start again with `--ip 192.168.x.x`. The terminal lists the other addresses it found |
+
+Use this for driving a talk. Use `?notes` (next section) to edit notes on the phone and sync them through a Google Sheet.
+
+---
+
 ## Phone Speaker Companion (`?notes`)
 
 Open `index.html?notes` on your phone (works over your local network or Tailscale) for a phone-optimized speaker view.
