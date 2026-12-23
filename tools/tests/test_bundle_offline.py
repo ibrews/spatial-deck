@@ -129,6 +129,18 @@ class Bundle(unittest.TestCase):
         self.assertIn("module three", log)
         self.assertIn("https://img.test/a.png", log)
 
+    @unittest.skipUnless(has_chrome(), "needs Chrome")
+    def test_the_walk_covers_slides_only_another_cut_shows(self):
+        out = self.tmp / "cuts"
+        out.mkdir()
+        (out / "index.html").write_text("""<!doctype html><html><head></head><body><script>
+const allSlides=['','cut','mine'].map(k=>{const d=document.createElement('div');if(k){d.dataset.hidden='1';if(k==='cut')d.dataset.cut='1';d.innerHTML='<video preload="none" src="'+k+'.mp4"></video>';}document.body.append(d);return d;});
+let current=0;const total=3;function goTo(i){current=i;}</script></body></html>""")
+        rc, log = self.run_tool("--check-only", out)
+        self.assertEqual(rc, 1)
+        self.assertIn("cut.mp4", log)
+        self.assertNotIn("mine.mp4", log)
+
 
 if __name__ == "__main__":
     unittest.main()

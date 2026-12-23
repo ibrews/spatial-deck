@@ -2832,7 +2832,7 @@ function _consoleApp(remote){
     if(moved||$('notes').dataset.v!==(s.notes||'')){const el=$('notes');el.dataset.v=s.notes||'';el.textContent='';const m=/^(Signpost: [^\n]*)\n\n([\s\S]*)$/.exec(s.notes||'');
       if(m){const c=document.createElement('div');c.className='cue';c.textContent=m[1];el.append(c,document.createTextNode('\n'+m[2]));}else el.textContent=s.notes||'';if(moved)el.scrollTop=0;}
     const cs=S.cuts||[],cu=$('cut'),cl=cs.map(c=>c.id+'|'+c.label+', '+(S.running||S.paused?'ends '+new Date(Date.now()+(c.finish-P.elapsed)*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):span(c.finish)));
-    cu.classList.toggle('can',cs.length>1);if(document.activeElement!==cu){if(cu.dataset.v!==cl.join('\n')){cu.dataset.v=cl.join('\n');cu.textContent='';cl.forEach(t=>{const o=document.createElement('option');o.value=t.split('|')[0];o.textContent=t.slice(o.value.length+1);cu.appendChild(o);});}cu.value=S.cut;}
+    cu.classList.toggle('can',cs.length>1);if(document.activeElement!==cu){if(cu.dataset.v!==cl.join('\n')){cu.dataset.v=cl.join('\n');cu.textContent='';cl.forEach((t,k)=>{const o=document.createElement('option');o.value=cs[k].id;o.textContent=t.slice(o.value.length+1);cu.appendChild(o);});}cu.value=S.cut;}
     let acc=0,x=null;const w=$('strip').clientWidth;
     $('strip').querySelectorAll('i').forEach(i=>{const k=+i.dataset.i;i.classList.toggle('done',k<S.slide);i.classList.toggle('now',k===S.slide);});
     // the marker sits where the plan says you should be by now
@@ -4065,14 +4065,20 @@ function toggleFullscreen(){const d=document,el=d.documentElement;if(d.fullscree
 const _liveKey='sd-live:'+location.pathname;
 const LIVE_RELOAD_MAX=6*3600e3,LIVE_OFFER_MAX=30*60e3;
 let _lastLive='',_ownLive=false;  // _ownLive: the saved talk is this tab's, so this tab may clear it. A fresh tab must leave a crashed talk alone
+// Which slides this deck has, and which cuts each is in, as one number.
+function _deckSig(){if(_deckSig.v===undefined)_deckSig.v=[...slideKeys().map((k,i)=>k+'|'+_cuts.filter(c=>_slideIn(i,c.id)).map(c=>c.id)).join('\n')].reduce((h,c)=>(h*31+c.codePointAt(0))|0,7);return _deckSig.v;}
 function _saveLive(){if(!_stageMode||!window._sdBooted)return;
-  const st=stageState(),d={v:1,slide:st.slide,step:st.step,start:_talkStartTime,pausedAt:_talkPausedAt,from:_talkFrom,slideEl:_slideEl,slideAt:_slideAt,cut:_cut,cutMin:_cutMin,hid:allSlides.reduce((a,s,i)=>{if(s.dataset.hidden==='1')a.push(s.dataset.cut==='1'?-i:i);return a;},[]),run:_run&&{id:_run.id,el:_run.el,at:_run.at},ts:Date.now()};
+  const st=stageState(),d={v:1,slide:st.slide,step:st.step,start:_talkStartTime,pausedAt:_talkPausedAt,from:_talkFrom,slideEl:_slideEl,slideAt:_slideAt,cut:_cut,cutMin:_cutMin,sig:_deckSig(),hid:allSlides.reduce((a,s,i)=>{if(s.dataset.hidden==='1')a.push(s.dataset.cut==='1'?-i:i);return a;},[]),run:_run&&{id:_run.id,el:_run.el,at:_run.at},ts:Date.now()};
   const j=JSON.stringify(d);_lastLive=j;
   try{sessionStorage.setItem(_liveKey,j);if(_talkStartTime)localStorage.setItem(_liveKey,j);else if(_ownLive)localStorage.removeItem(_liveKey);_ownLive=!!_talkStartTime;}catch(e){}}
 function _readLive(store){try{const d=JSON.parse(store.getItem(_liveKey)||'null');return d&&d.v===1&&Number.isInteger(d.slide)&&d.slide>0&&d.slide<total?d:null;}catch(e){return null;}}
 function _applyLive(d){
-  if(d.cut&&_cuts.some(c=>c.id===d.cut)&&(d.start||!_params.has('cut'))){_cut=d.cut;_cutMin=d.cutMin||0;}
-  if(d.start&&Array.isArray(d.hid)){allSlides.forEach((s,i)=>{const c=i>0&&d.hid.includes(-i),h=c||d.hid.includes(i);if(h)s.dataset.hidden='1';else delete s.dataset.hidden;if(c)s.dataset.cut='1';else delete s.dataset.cut;});_syncSections();}
+  // Hidden slides are saved by number, which only means something while the deck is the one they were saved from. After an
+  // edit the saved cut is worked out again from the slides' own `only`.
+  if(d.start||!_params.has('cut')||d.cut===_cut){const cut=_cuts.some(c=>c.id===d.cut);
+    if(d.sig===_deckSig()&&Array.isArray(d.hid)){if(cut)_cut=d.cut;allSlides.forEach((s,i)=>{const c=i>0&&d.hid.includes(-i),h=c||d.hid.includes(i);if(h)s.dataset.hidden='1';else delete s.dataset.hidden;if(c)s.dataset.cut='1';else delete s.dataset.cut;});_syncSections();}
+    else if(cut)applyCut(d.cut,true);
+    if(cut)_cutMin=d.start?d.cutMin||0:+_cuts.find(c=>c.id===d.cut).minutes||0;_syncSections();}
   if(d.run){const r=readRuns().find(x=>x.id===d.run.id);_run={id:d.run.id,el:d.run.el,at:d.run.at,secs:r?r.secs:{},target:r?r.target:talkTarget(),cut:_cut};}
   if(d.start){clearInterval(_timerInterval);_talkStartTime=d.start;_talkPausedAt=d.pausedAt||null;_talkFrom=d.from||1;_slideEl=d.slideEl||0;_slideAt=d.slideAt!=null?d.slideAt:d.slide;_firstAdvance=true;_timerInterval=_talkPausedAt?null:setInterval(updateTimers,1000);}
   goTo(d.slide);if(d.step)setTimeout(()=>{if(current===d.slide)showStep(d.step);},60);stageChanged();}

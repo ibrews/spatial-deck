@@ -2,7 +2,7 @@
 //   node --test tools/tests/rehearsal.browser.mjs     (setup: browser.mjs)
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { deckPage, launch, serve, shot } from './browser.mjs';
+import { deckPage, launch, serve, shot, withSections } from './browser.mjs';
 
 let browser, server;
 before(async () => { browser = await launch(); server = await serve(); });
@@ -51,6 +51,22 @@ test('running late: the presenter window switches to the short cut, only ahead o
   await page.reload(); await page.waitForFunction(() => window._sdBooted && _cut === 'short'); assert.deepEqual(await hidden(page), [6, 7, 10], 'a reload keeps the cut');
   await win.selectOption('#cut', 'long').catch(() => {}); await page.waitForFunction(() => _cut === 'long'); assert.deepEqual(await hidden(page), [6, 7], 'slides you are already past do not come back');
   assert.equal(await page.evaluate(() => allSlides[0].dataset.hidden), '1'); assert.deepEqual(page.errors, []); await context.close();
+});
+
+test('a cut or a skip chosen before the clock starts survives a reload; an edited deck gets its cut worked out again', async () => {
+  const titled = (t, only) => ({ title: t, img: '', bullets: ['x'], notes: 'n', ...(only && { only }) });
+  const talk = (extra = []) => [{ year: 'CH 1', accent: 'teal', lesson: { title: 'L', short: 'L', tagline: 'x', tags: '' }, cases: [...extra, titled('One'), titled('Long', 'a|b'), titled('Two'), titled('Three')] }];
+  const cuts = [{ id: 'a|b', label: '40', minutes: 40 }, { id: '20', label: '20', minutes: 20 }];
+  const gone = (p) => p.evaluate(() => [_cut, _cutMin, ...allSlides.map((s, i) => s.dataset.hidden === '1' && i ? getSlideTitle(i) : '').filter(Boolean)]);
+  const { context, page } = await deckPage(browser, { sections: talk(), cuts }); await page.goto(server.url);
+  const win = await presenter(page, context); await win.selectOption('#cut', '20'); await page.waitForFunction(() => _cut === '20');
+  await page.evaluate(() => stageCommand('skip', allSlides.findIndex((s, i) => getSlideTitle(i) === 'Two'))); await page.waitForTimeout(60);
+  await page.reload(); await page.waitForFunction(() => window._sdBooted); assert.deepEqual(await gone(page), ['20', 20, 'Long', 'Two']);
+  await win.selectOption('#cut', 'a|b'); await page.waitForFunction(() => _cut === 'a|b'); assert.deepEqual(await gone(page), ['a|b', 40, 'Two']);
+  await win.selectOption('#cut', '20'); await page.waitForFunction(() => _cut === '20'); await go(page, 5); await page.waitForTimeout(60);
+  await context.unrouteAll(); await withSections(context, talk([titled('New')]), undefined, cuts);
+  await page.reload(); await page.waitForFunction(() => window._sdBooted && _talkStartTime); assert.deepEqual(await gone(page), ['20', 20, 'Long'], 'not whichever slide now has the old number');
+  assert.deepEqual(page.errors, []); await context.close();
 });
 
 test('skip one slide from the private list, and bring it back', async () => {
