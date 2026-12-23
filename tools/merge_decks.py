@@ -170,6 +170,10 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # Windows pipes default to cp1252, which cannot print the symbols used here.
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     try:
         sys.exit(main())
     except (ValueError, OSError) as exc:
