@@ -47,6 +47,8 @@ MEDIA = r"png|jpe?g|gif|webp|avif|svg|ico|mp4|webm|mov|m4v|mp3|wav|ogg|m4a|glb|g
 # Google serves woff2 only to a browser it recognizes.
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
 
+FONT_MAGIC = {b"wOF2": ".woff2", b"wOFF": ".woff", b"OTTO": ".otf", b"\0\1\0\0": ".ttf"}
+
 
 def fetch(url, _cache={}):
     if url not in _cache:
@@ -103,7 +105,9 @@ class Localizer:
         try:
             body, ctype = fetch(url)
             ext = ext or Path(urlsplit(url).path).suffix.lower()
-            if ctype == "text/html" and ext not in (".html", ".htm"):
+            if kind == "fonts" and body[:4] in FONT_MAGIC:
+                ext = ext or FONT_MAGIC[body[:4]]  # Google labels some of its fonts text/html, so go by the bytes
+            elif ctype == "text/html" and ext not in (".html", ".htm"):
                 raise ValueError("got a web page instead of a file")
             return self._save(url, body, ext, kind)
         except Exception as e:  # noqa: BLE001 — any failure means the same thing here: it stays remote, and we say so
@@ -344,7 +348,11 @@ def main() -> int:
         d = a.check_only.expanduser()
         if not (d / "index.html").exists():
             ap.error(f"no index.html in {d}")
-        return 0 if report(d, check(d), {}) else 1
+        try:  # what could not be downloaded when the folder was made is still missing
+            failed = json.loads((d / MARK).read_text(encoding="utf-8")).get("failed", {})
+        except (OSError, ValueError):
+            failed = {}
+        return 0 if report(d, check(d), failed) else 1
     if not a.out:
         ap.error("--out is required")
     page, out = a.html.expanduser().resolve(), a.out.expanduser()

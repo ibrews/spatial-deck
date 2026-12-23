@@ -110,6 +110,25 @@ class Bundle(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("https://img.test/a.png", log)
 
+    def test_a_font_google_labels_as_a_web_page_is_still_a_font(self):
+        self.net["https://fonts.gstatic.com/latin.woff2"] = (b"wOF2....", "text/html")
+        rc, log = self.run_tool("--html", self.deck / "index.html", "--out", self.tmp / "out", "--no-check")
+        self.assertEqual(rc, 0, log)
+        self.net["https://fonts.gstatic.com/latin.woff2"] = (b"<!doctype html>", "text/html")
+        rc, log = self.run_tool("--html", self.deck / "index.html", "--out", self.tmp / "out2", "--no-check")
+        self.assertEqual(rc, 1)
+        self.assertIn("got a web page", log)
+
+    def test_check_only_remembers_what_could_not_be_downloaded(self):
+        del self.net["https://img.test/a.png"]
+        self.run_tool("--html", self.deck / "index.html", "--out", self.tmp / "out", "--no-check")
+        real = bo.check
+        self.addCleanup(setattr, bo, "check", real)
+        bo.check = lambda out: {"visible": 2, "media": 2, "frames": {}, "remote": {}, "bad": {}}
+        rc, log = self.run_tool("--check-only", self.tmp / "out")
+        self.assertEqual(rc, 1, log)
+        self.assertIn("NOT READY", log)
+
     @unittest.skipUnless(has_chrome(), "needs Chrome")
     def test_the_walk_passes_a_good_copy_and_fails_a_broken_one(self):
         out = self.tmp / "my talk"
