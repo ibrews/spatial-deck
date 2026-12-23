@@ -2690,7 +2690,8 @@ function stageCommand(cmd,arg){const f=Object.prototype.hasOwnProperty.call(STAG
 addEventListener('message',e=>{const d=e.data;if(!d||d.sdc!==1||!e.source||e.source===window)return;
   let ours=e.source===_notesWin;if(!ours)try{ours=e.source.opener===window;}catch(_){}  // a window this deck opened, before or after a reload
   if(!ours)return;
-  if(d.type==='hello'){if(_notesWin!==e.source||d.fresh){_notesWin=e.source;_sentDeck='';}sendNotesUpdate();}
+  if(_notesWin!==e.source||(d.type==='hello'&&d.fresh)){_notesWin=e.source;_sentDeck='';}  // a press can arrive before the first hello after a reload; its answer needs an address
+  if(d.type==='hello')sendNotesUpdate();
   else if(d.type==='cmd')stageCommand(d.cmd,d.arg);});
 // ── Phone remote ──
 // tools/present.py puts window.SD_RELAY into the page it serves to this computer (never into the file, never to a phone).

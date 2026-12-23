@@ -123,3 +123,9 @@ test('a blocked pop-up says so', async () => {
   await page.evaluate(() => { window.open = () => null; }); await page.keyboard.press('n');
   assert.match(await txt(page, 'sd-toast'), /blocked/); await context.close();
 });
+
+test('Timing pressed right after a deck reload still opens, before the windows have said hello again', async () => {
+  const { page, context, pop } = await open(srv.url); await page.waitForFunction(() => _notesWin);
+  await page.evaluate(() => { _notesWin = null; }); await pop.evaluate(() => window.opener.postMessage({ sdc: 1, type: 'cmd', cmd: 'runs' }, '*'));  // the state a reload leaves, without the race
+  await pop.waitForSelector('#times.open', { timeout: 5000 }); assert.deepEqual([...page.errors, ...pop.errors], []); await context.close();
+});
