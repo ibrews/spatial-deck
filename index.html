@@ -2643,13 +2643,18 @@ if(window.SD_RELAY&&window.EventSource&&!/[?&](preview|print|shot|notes)\b/.test
   async function push(){if(!_phones)return;if(busy){again=true;return;}busy=true;
     try{const d=_consoleDeck(),sig=JSON.stringify(d);if(sig!==sent){await post(d);sent=sig;}await post(_consoleState());}catch(e){sent='';}
     busy=false;if(again){again=false;push();}}
-  const es=new EventSource('/_sd/events?as=deck');
+  let es;
+  const join=()=>{es=new EventSource('/_sd/events?as=deck');
   es.onopen=()=>{sent='';post({type:'page',html:_consoleHTML(true)}).then(push,()=>{});};
   es.onerror=()=>{_phones=0;};
   es.onmessage=e=>{const m=JSON.parse(e.data);
-    if(m.type==='cmd')stageCommand(m.cmd,m.arg);
+    if(m.type==='cmd'){if(Date.now()-m.at<2500)stageCommand(m.cmd,m.arg);}  // a deck that froze for a moment must not catch up on every press at once
     else if(m.type==='phones'){if(m.n>_phones)sent='';_phones=m.n;push();sendNotesUpdate();}
-    else if(m.type==='replaced'){es.close();_phones=0;_stageToast('This deck was opened in another window. The phone remote follows that one now.');}};
+    else if(m.type==='replaced'){es.close();_phones=0;_stageToast('This deck was opened in another window. The phone remote follows that one now, until you come back to this one.');
+      // Opened twice by accident, looked up something, closed it: the deck you return to is the one the phone should drive.
+      const back=()=>{if(document.visibilityState!=='visible')return;removeEventListener('focus',back);document.removeEventListener('visibilitychange',back);document.removeEventListener('keydown',back,true);join();};
+      addEventListener('focus',back);document.addEventListener('visibilitychange',back);document.addEventListener('keydown',back,true);}};};
+  join();
   document.addEventListener('sd:stage',push);setInterval(push,1000);
 });
 function openPresenterPopup(){
@@ -2934,7 +2939,7 @@ async function buildStandalone(say=()=>{}){
       try{return '<script'+m[1]+m[3]+'>'+inScript(await text(new URL(m[2],url).href))+'</'+'script>';}catch(e){missing.add(m[2]);return null;}});}
 
   say('Reading the deck…');
-  let html=await text(page);
+  let html=(await text(page)).replace(/<script>window\.SD_RELAY=[^<]*<\/script>/,'');  // present.py's phone address holds this run's key; it does not belong in a file you hand on
   const mods=[...html.matchAll(/<script src="(slides\/[^"]+\/)slide\.js"><\/script>/g)].map(m=>m[1]),src=[[html,'']];
   for(const b of mods){try{src.push([await text(root+b+'slide.js'),b]);}catch(e){missing.add(b+'slide.js');}}
   words=src.map(x=>x[0]).join('\n');

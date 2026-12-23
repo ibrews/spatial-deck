@@ -13,7 +13,9 @@ The phone must be able to reach the laptop. Conference Wi-Fi often blocks that b
 the phone's own hotspot with the laptop joined to it. Nothing leaves that network.
 
 Who can connect: this computer, and anyone with the phone address, which carries a random key made fresh on each run.
-It is plain http, so on a network you do not trust somebody could read that key; use the hotspot. Stdlib only.
+It is plain http, so on a network you do not trust somebody could read that key; use the hotspot. A phone can load only
+what really lies in the deck's folder: not tools/, dotfiles or credentials, and nothing a symlink points to elsewhere.
+Stdlib only.
 """
 import argparse
 import functools
@@ -25,7 +27,10 @@ import secrets
 import socket
 import sys
 import threading
+import time
+import unicodedata
 import webbrowser
+from collections import Counter
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from pathlib import Path
@@ -37,6 +42,7 @@ from serve_deck import DeckServer, QuietHandler  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 PRIVATE = {"notes-config.json", "providers.json", ".nano-banana-config.json"}
 MAX_BODY = 4 << 20
+MAX_PER_ADDRESS = 40    # open connections from one other machine; a phone with previews on uses six
 
 
 class Hub:
@@ -101,11 +107,40 @@ class Hub:
         with self.lock:
             if not self.deck:
                 return False
-            self._put(self.deck, {"type": "cmd", "cmd": str(m.get("cmd", ""))[:20], "arg": m.get("arg")})
+            self._put(self.deck, {"type": "cmd", "cmd": str(m.get("cmd", ""))[:20], "arg": m.get("arg"),
+                                  "at": int(time.time() * 1000)})  # same clock as the deck, which drops a press it gets to too late
             return True
 
 
+class PresentServer(DeckServer):
+    """Limits what one other machine can hold open. A laptop allows a program a few hundred open files (256 on macOS); a
+    stranger's silent connections must not use them up, because the deck itself is served from here."""
+
+    def __init__(self, *a):
+        self.open, self.open_lock = Counter(), threading.Lock()
+        super().__init__(*a)
+
+    def process_request(self, request, client_address):
+        ip = client_address[0]
+        with self.open_lock:
+            full = ip != "127.0.0.1" and self.open[ip] >= MAX_PER_ADDRESS
+            if not full:
+                self.open[ip] += 1
+        if full:
+            return self.shutdown_request(request)
+        super().process_request(request, client_address)
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            with self.open_lock:
+                self.open[client_address[0]] -= 1
+
+
 class Handler(QuietHandler):
+    timeout = 10    # seconds to say what you want; a connection that stays silent is closed
+
     def __init__(self, *a, cfg, hub, **k):
         self.cfg, self.hub = cfg, hub
         super().__init__(*a, **k)
@@ -144,6 +179,12 @@ class Handler(QuietHandler):
     def _deny(self):
         self._say(HTTPStatus.FORBIDDEN, "Scan the code in the presenter window (press N on the deck, then Phone).")
 
+    def end_headers(self):
+        # Another site must not show the deck in a frame: a framed deck would take the real one's place with the phone.
+        self.send_header("Content-Security-Policy", "frame-ancestors 'self'")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        super().end_headers()
+
     # ── requests ──
     def do_GET(self):
         url = urlsplit(self.path)
@@ -167,6 +208,8 @@ class Handler(QuietHandler):
             return self._say(HTTPStatus.NOT_FOUND, "Not found")
         if url.path == "/" or url.path == "/" + self.cfg["page"]:
             return self._deck_page()
+        # From here on it is a file. A paused video stops reading for as long as it likes; a phone that left must not.
+        self.connection.settimeout(None if self._local() else 60)
         return super().do_GET()
 
     def do_HEAD(self):
@@ -177,7 +220,21 @@ class Handler(QuietHandler):
         return super().do_HEAD()
 
     def _hidden(self, path):
-        parts = [p for p in unquote(path).replace("\\", "/").split("/") if p]
+        path = unquote(path)
+        if "\0" in path or self._private(path):
+            return True
+        # The name in the address is not the last word: follow symlinks and look again at where the file really is.
+        root, real = (os.path.realpath(p) for p in (self.directory, self.translate_path(self.path)))
+        if real == root:
+            return False
+        if not real.startswith(os.path.join(root, "")):
+            return not self._local()  # linked from elsewhere: fine for the deck on this computer, not for the network
+        return self._private(real[len(root):])
+
+    @staticmethod
+    def _private(path):
+        # macOS and Windows open TOOLS/Providers.JSON too, and Windows ignores trailing dots and anything after a colon.
+        parts = [unicodedata.normalize("NFKC", p).casefold().split(":")[0].rstrip(". ") or "." for p in path.replace("\\", "/").split("/") if p]
         return any(p.startswith(".") or p in PRIVATE for p in parts) or parts[:1] == ["tools"]
 
     def list_directory(self, path):
@@ -231,7 +288,7 @@ class Handler(QuietHandler):
             return self._deny()
         try:
             n = int(self.headers.get("Content-Length", 0))
-            if n > MAX_BODY or not self.headers.get("Content-Type", "").startswith("application/json"):
+            if not 0 <= n <= MAX_BODY or not self.headers.get("Content-Type", "").startswith("application/json"):
                 raise ValueError
             m = json.loads(self.rfile.read(n))
             if not isinstance(m, dict):
@@ -268,7 +325,7 @@ def make_server(page: Path, port=8000, ip=None, key=None):
     ips = [ip] if ip else addresses()
     cfg = {"page": page.name, "key": key or secrets.token_urlsafe(9)}
     hub = Hub()
-    httpd = DeckServer(("0.0.0.0", port), functools.partial(Handler, cfg=cfg, hub=hub, directory=str(page.parent)))
+    httpd = PresentServer(("0.0.0.0", port), functools.partial(Handler, cfg=cfg, hub=hub, directory=str(page.parent)))
     port = httpd.server_port
     name = socket.gethostname().lower().removesuffix(".local")
     cfg["hosts"] = {"localhost", "127.0.0.1", "::1", name, name + ".local", *addresses(), *ips}

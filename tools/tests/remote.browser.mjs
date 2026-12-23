@@ -2,6 +2,7 @@
 //   node --test tools/tests/remote.browser.mjs     (setup: browser.mjs; skips when this machine has no LAN address)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
@@ -98,6 +99,37 @@ test('a second deck tab takes over and the first steps back', opts, async () => 
   const a = await deck(), b = await deck(), p = await phone(); await until(p.page, () => document.getElementById('strip').children.length > 3);
   const was = await at(a.page); await p.page.tap('#next'); await until(b.page, () => current === 2); assert.equal(await at(a.page), was);
   assert.match(await a.page.textContent('#sd-toast'), /another window/); await a.context.close(); await b.context.close(); await p.context.close();
+});
+
+test('presses made while the deck was frozen are dropped, not played back', opts, async () => {
+  const d = await deck(), p = await phone(); await until(p.page, () => document.getElementById('strip').children.length > 3); const was = await d.page.evaluate(() => current);
+  const frozen = d.page.evaluate(() => { const t = Date.now(); while (Date.now() - t < 4000); }); await p.page.waitForTimeout(300);
+  for (let i = 0; i < 3; i++) await p.page.tap('#next');
+  await frozen; await d.page.waitForTimeout(500); assert.equal(await d.page.evaluate(() => current), was);
+  await p.page.tap('#next'); await until(d.page, (n) => current === n + 1, was); await d.context.close(); await p.context.close();
+});
+
+test('coming back to the first deck tab gives it the phone again', opts, async () => {
+  const a = await deck(), b = await deck(), p = await phone(); await until(p.page, () => document.getElementById('strip').children.length > 3);
+  await until(a.page, () => /another window/.test(document.getElementById('sd-toast')?.textContent)); await b.context.close();
+  const was = await a.page.evaluate(() => current); await a.page.evaluate(() => dispatchEvent(new Event('focus')));
+  await until(a.page, () => _phones === 1); await until(p.page, () => !document.body.classList.contains('lost')); await p.page.tap('#next');
+  await until(a.page, (n) => current === n + 1, was); await a.context.close(); await p.context.close();
+});
+
+test('another website cannot take the deck\u2019s place by framing it, and the presenter previews still load', opts, async () => {
+  const d = await deck();
+  const evil = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(`<iframe src="${deckUrl}"></iframe>`); }); evil.unref(); await new Promise((ok) => evil.listen(0, '127.0.0.1', ok));
+  const e = await d.context.newPage(); await e.goto(`http://127.0.0.1:${evil.address().port}/x`); await e.waitForTimeout(2000);
+  assert.equal(await d.page.evaluate(() => document.getElementById('sd-toast')), null, 'the real deck was pushed out'); await e.close(); evil.close();
+  await d.page.bringToFront(); const [win] = await Promise.all([d.context.waitForEvent('page'), d.page.keyboard.press('n')]);
+  await win.waitForSelector('.pv iframe'); let live; for (let i = 0; i < 50 && !live; i++) { await win.waitForTimeout(100); live = await win.frames()[1]?.evaluate(() => typeof allSlides !== 'undefined' && allSlides.length).catch(() => 0); }
+  assert.ok(live > 3, 'preview did not load'); await d.context.close();
+});
+
+test('a one-file export does not carry the key', opts, async () => {
+  const d = await deck(); const html = await d.page.evaluate(async () => (await buildStandalone()).blob.text());
+  assert.ok(html.includes('const SECTIONS')); assert.ok(!html.includes(new URL(phoneUrl).searchParams.get('k'))); assert.ok(!html.includes('window.SD_RELAY={')); await d.context.close();
 });
 
 test('nobody gets in without the key, and private files are never served', opts, async () => {
