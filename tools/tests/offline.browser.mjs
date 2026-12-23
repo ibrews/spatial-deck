@@ -96,3 +96,10 @@ test('from file:// the dialog says why it cannot, and what to run instead', asyn
   assert.ok(await p.isDisabled('#em-inline'));
   assert.match(await p.textContent('#export-box'), /bundle_offline\.py/); await c.close();
 });
+
+test('with Three.js out of reach the bonus slide still shows, without an error', async () => {
+  const { context, page } = await deckPage(browser); const said = []; page.on('console', (m) => said.push(m.text()));
+  await page.goto(server.url); await page.evaluate(() => goTo(allSlides.findIndex((s, i) => getSlideTitle(i).includes('Best XR Project'))));
+  for (let i = 0; i < 50 && !said.some((t) => t.includes('Three.js did not load')); i++) await page.waitForTimeout(100);
+  assert.ok(said.some((t) => t.includes('Three.js did not load'))); assert.deepEqual(page.errors, []); await context.close();
+});

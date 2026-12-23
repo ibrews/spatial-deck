@@ -2052,7 +2052,7 @@ deck.appendChild(bon);allSlides.push(bon);
   let isDragging=false,prevMouse={x:0,y:0},autoRotate=true,resumeTimer;
   async function init(){
     if(running)return;
-    const THREE=await import('three');
+    let THREE;try{THREE=await import('three');}catch(e){console.warn('3D monocle skipped: Three.js did not load (no internet?).');return;}
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(40,1,0.1,100);
     camera.position.set(0,0,8);

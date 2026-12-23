@@ -84,7 +84,7 @@ class RangeHandler(SimpleHTTPRequestHandler):
                     break
                 outputfile.write(chunk)
                 left -= len(chunk)
-        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+        except (ConnectionError, TimeoutError):  # Windows raises ConnectionAbortedError here
             pass  # a browser drops a video request as soon as it has what it needs
 
 
