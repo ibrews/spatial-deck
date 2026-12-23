@@ -40,7 +40,7 @@ index.html
     ├── Slide grid
     ├── Speaker notes + presenter popup
     ├── Duration estimator
-    └── Offline export helper
+    └── Offline export (one file) + built-in QR codes
 ```
 
 ---
@@ -271,8 +271,11 @@ python3 tools/import_video_clip.py SOURCE --start 0:00 --end 5:00 --max-mb 95 --
 - **Hide**: `Ctrl+Click` thumbnail in slide grid, or set `dataset.hidden='1'`
 
 ### Export for offline
-- Use the "📦 Export for Offline" button in Settings
-- Or manually download Three.js + fonts (see README)
+- Folder: `python3 tools/bundle_offline.py --out <dir>` copies the deck, stores remote files under `offline/`, then walks every slide in headless Chrome with all hosts blocked
+- One file: "📦 Export for Offline" in Settings → `buildStandalone()`. It works from the fetched source, never the live DOM. A shim at the top of `<head>` holds every asset as a data: URL and swaps `src`/`href`/`poster`/`url()` when an element asks for one; `window.SD_ASSET` does the same for module frames
+- Three.js goes into the import map as a data: URL in both. A local module file does not load from `file://`
+- QR codes come from `sdQR(text)`, built in. Never add a QR image service
+- Tests: `python3 -m unittest discover -s tools/tests` and `node --test tools/tests/offline.browser.mjs`
 
 ---
 

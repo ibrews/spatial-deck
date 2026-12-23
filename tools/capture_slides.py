@@ -115,7 +115,7 @@ def read_manifest(html_path, chrome=None, wait_ms=4500):
         # so the artifact poller has something to watch.
         ok = _run_chrome_dump(chrome, [f"--timeout={wait_ms}", "--dump-dom",
                                        _file_url(html_path, "print")], dump_path)
-        dom = Path(dump_path).read_text() if ok else ""
+        dom = Path(dump_path).read_text(encoding="utf-8") if ok else ""
     finally:
         Path(dump_path).unlink(missing_ok=True)
     m = re.search(r'<script type="application/json" id="sd-print-manifest">(.*?)</script>',
@@ -234,4 +234,8 @@ def main():
 
 
 if __name__ == "__main__":
+    # Windows pipes default to cp1252, which cannot print the symbols used here.
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     main()

@@ -113,7 +113,7 @@ def ensure_playwright():
     print(f"installing playwright-core into {CACHE} (one-time)…", file=sys.stderr)
     CACHE.mkdir(parents=True, exist_ok=True)
     r = subprocess.run([npm, "install", "playwright-core", "--prefix", str(CACHE),
-                        "--no-fund", "--no-audit"], capture_output=True, text=True)
+                        "--no-fund", "--no-audit"], capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
         sys.exit(f"error: npm install playwright-core failed:\n{r.stderr[-500:]}")
     return CACHE / "node_modules"
@@ -143,7 +143,7 @@ def main():
     url = args.url or Path(args.html).resolve().as_uri()
     with tempfile.TemporaryDirectory(prefix="sd-video-") as tmp:
         runner = Path(tmp) / "runner.mjs"
-        runner.write_text(RUNNER)
+        runner.write_text(RUNNER, encoding="utf-8")
         cfg = {"url": url, "w": args.width, "h": args.height, "dir": tmp,
                "dwell": int(args.dwell * 1000), "stepDwell": int(args.step_dwell * 1000),
                "startWait": int(args.start_wait * 1000), "tail": int(args.tail * 1000),
@@ -151,7 +151,7 @@ def main():
         env = {**os.environ, "SD_CFG": json.dumps(cfg), "SD_PW": str(node_modules)}
         print(f"recording walkthrough of {url} at {args.width}x{args.height}…", file=sys.stderr)
         r = subprocess.run([node, str(runner)], capture_output=True, text=True, env=env,
-                           timeout=3600)
+                           timeout=3600, encoding="utf-8")
         if r.returncode != 0:
             sys.exit(f"error: recorder failed:\n{r.stderr[-800:]}")
         out_line = [l for l in r.stdout.strip().splitlines() if l.startswith("{")][-1]
@@ -172,7 +172,7 @@ def main():
 
     dur = subprocess.run([shutil.which("ffprobe") or "ffprobe", "-v", "error",
                           "-show_entries", "format=duration", "-of", "csv=p=0", args.out],
-                         capture_output=True, text=True).stdout.strip()
+                         capture_output=True, text=True, encoding="utf-8").stdout.strip()
     size_mb = Path(args.out).stat().st_size / 1e6
     print(f"wrote {args.out} — {float(dur or 0):.0f}s, {size_mb:.1f} MB")
     print("\n── Fidelity notes ──")
@@ -184,4 +184,8 @@ def main():
 
 
 if __name__ == "__main__":
+    # Windows pipes default to cp1252, which cannot print the symbols used here.
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     main()

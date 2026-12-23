@@ -36,7 +36,7 @@ def template_hashes(name):
 
 
 def origin_slug():
-    r = subprocess.run(["git", "-C", str(ROOT), "remote", "get-url", "origin"], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", str(ROOT), "remote", "get-url", "origin"], capture_output=True, text=True, encoding="utf-8")
     m = re.search(r"github\.com[:/]([^/]+)/([^/\s]+?)(?:\.git)?/?$", r.stdout.strip(), re.I)
     return (m.group(1).lower(), m.group(2)) if m else (None, None)
 

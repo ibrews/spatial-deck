@@ -1,0 +1,134 @@
+"""tools/bundle_offline.py: remote files come along, and the check catches a copy that would fail on stage.
+No test touches the network; downloads are answered from FAKE. Tests that open a browser skip when there is none.
+    python3 -m unittest discover -s tools/tests -p 'test_bundle_offline.py'"""
+import base64
+import contextlib
+import io
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import bundle_offline as bo  # noqa: E402
+import capture_slides  # noqa: E402
+
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+FACE = "/* {n} */\n@font-face {{ font-family:'F'; src:url(https://fonts.gstatic.com/{n}.woff2) format('woff2'); unicode-range:{r}; }}\n"
+DECK = """<!doctype html><html><head><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=F&amp;display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.test/three.js","three/addons/":"https://cdn.test/jsm/"}}</script></head><body>
+<script>
+const SRC=['https://img.test/a.png','images/b.png'],allSlides=[];let current=0;
+for(const s of SRC){const d=document.createElement('div');d.innerHTML='<img src="'+s+'">';document.body.append(d);allSlides.push(d);}
+const total=allSlides.length;function goTo(i){current=i;}
+async function model(){const T=await import('three');const {L}=await import('three/addons/loaders/L.js');document.title=T.V+L;}model();
+</script></body></html>"""
+
+
+def has_chrome():
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            return bool(capture_slides.find_chrome())
+    except SystemExit:
+        return False
+
+
+class Bundle(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.deck = self.tmp / "deck"
+        (self.deck / "images").mkdir(parents=True)
+        (self.deck / "images/b.png").write_bytes(PNG)
+        (self.deck / "slides").mkdir()
+        (self.deck / "slides/look.js").write_text('ln.href="https://fonts.googleapis.com/css2?family=F&display=swap";', encoding="utf-8")
+        (self.deck / "tools").mkdir()
+        (self.deck / "drafts").mkdir()
+        (self.deck / "drafts/private.txt").write_text("x", encoding="utf-8")
+        (self.deck / "notes-config.json").write_text('{"key":"secret"}', encoding="utf-8")
+        (self.deck / "index.html").write_text(DECK, encoding="utf-8")
+        self.net = {
+            "https://fonts.googleapis.com/css2?family=F&display=swap": ((FACE.format(n="latin", r="U+0000-00FF") + FACE.format(n="cyrillic", r="U+0400-045F")).encode(), "text/css"),
+            "https://fonts.gstatic.com/latin.woff2": (b"wOF2", "font/woff2"),
+            "https://img.test/a.png": (PNG, "image/png"),
+            "https://cdn.test/three.js": (b"export const V='three ok ';", "text/javascript"),
+            "https://cdn.test/jsm/loaders/L.js": (b"import {V} from 'three';import {u} from '../utils/U.js';export const L=u+V.length;", "text/javascript"),
+            "https://cdn.test/jsm/utils/U.js": (b"export const u='addon ok ';", "text/javascript"),
+        }
+        real = bo.fetch
+        self.addCleanup(setattr, bo, "fetch", real)
+
+        def fake(url):
+            if url not in self.net:
+                raise OSError("no such host")
+            return self.net[url]
+        bo.fetch = fake
+
+    def run_tool(self, *args):
+        argv, sys.argv = sys.argv, ["bundle_offline.py", *map(str, args)]
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                return bo.main(), buf.getvalue()
+        finally:
+            sys.argv = argv
+
+    def test_every_remote_file_is_stored_and_nothing_private_is_copied(self):
+        out = self.tmp / "out"
+        rc, log = self.run_tool("--html", self.deck / "index.html", "--out", out, "--no-check")
+        self.assertEqual(rc, 0, log)
+        s = (out / "index.html").read_text(encoding="utf-8")
+        self.assertNotRegex(s, r"https://(?:fonts|img|cdn)")
+        imports = json.loads(s.split('<script type="importmap">')[1].split("</script>")[0])["imports"]
+        self.assertEqual(sorted(imports), ["three", "three/addons/loaders/L.js", "three/addons/utils/U.js"])
+        self.assertTrue(all(v.startswith("data:text/javascript") for v in imports.values()))
+        self.assertIn("three/addons/utils/U.js", bo.unquote(imports["three/addons/loaders/L.js"]))
+        css = next((out / "offline/fonts").glob("*.css")).read_text(encoding="utf-8")
+        self.assertIn("latin", css)
+        self.assertNotIn("cyrillic", css)
+        self.assertIn("document.currentScript", (out / "slides/look.js").read_text(encoding="utf-8"))
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["images", "index.html", "offline", "slides"])
+        self.assertIn("drafts", log)
+
+    def test_a_folder_it_did_not_make_is_left_alone(self):
+        out = self.tmp / "mine"
+        out.mkdir()
+        (out / "keep.txt").write_text("x", encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.run_tool("--html", self.deck / "index.html", "--out", out, "--no-check")
+        self.assertTrue((out / "keep.txt").exists())
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.run_tool("--html", self.deck / "index.html", "--out", self.deck, "--no-check")
+
+    def test_a_download_that_fails_fails_the_run(self):
+        del self.net["https://img.test/a.png"]
+        rc, log = self.run_tool("--html", self.deck / "index.html", "--out", self.tmp / "out", "--no-check")
+        self.assertEqual(rc, 1)
+        self.assertIn("https://img.test/a.png", log)
+
+    @unittest.skipUnless(has_chrome(), "needs Chrome")
+    def test_the_walk_passes_a_good_copy_and_fails_a_broken_one(self):
+        out = self.tmp / "my talk"
+        rc, log = self.run_tool("--html", self.deck / "index.html", "--out", out)
+        # The fixture's font is not a real font, so the only acceptable complaint is that one.
+        self.assertIn("walked 2 slides", log)
+        self.assertNotIn("a.png", log)
+        self.assertNotIn("module", log)
+        self.assertFalse((out / "offline-check.html").exists())
+        (out / "images/b.png").unlink()
+        rc, log = self.run_tool("--check-only", out)
+        self.assertEqual(rc, 1)
+        self.assertIn("images/b.png", log)
+        # A raw copy of the deck, the way people do it by hand, does not pass.
+        rc, log = self.run_tool("--check-only", self.deck)
+        self.assertEqual(rc, 1)
+        self.assertIn("module three", log)
+        self.assertIn("https://img.test/a.png", log)
+
+
+if __name__ == "__main__":
+    unittest.main()
