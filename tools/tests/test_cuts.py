@@ -23,8 +23,8 @@ class Cuts(unittest.TestCase):
     def time(self, *args):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d, "index.html")
-            p.write_text(DECK)
-            return subprocess.run([sys.executable, TOOLS / "estimate_timing.py", "--html", p, "--json", *args], capture_output=True, text=True, timeout=20)
+            p.write_text(DECK, encoding="utf-8")
+            return subprocess.run([sys.executable, TOOLS / "estimate_timing.py", "--html", p, "--json", *args], capture_output=True, text=True, timeout=20, encoding="utf-8")
 
     def test_a_cut_is_timed_without_the_slides_it_drops(self):
         self.assertEqual(json.loads(self.time().stdout)["total_seconds"], 40 + 90 + 300 + 60 + 60)

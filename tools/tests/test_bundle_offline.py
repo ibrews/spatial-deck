@@ -135,7 +135,7 @@ class Bundle(unittest.TestCase):
         out.mkdir()
         (out / "index.html").write_text("""<!doctype html><html><head></head><body><script>
 const allSlides=['','cut','mine'].map(k=>{const d=document.createElement('div');if(k){d.dataset.hidden='1';if(k==='cut')d.dataset.cut='1';d.innerHTML='<video preload="none" src="'+k+'.mp4"></video>';}document.body.append(d);return d;});
-let current=0;const total=3;function goTo(i){current=i;}</script></body></html>""")
+let current=0;const total=3;function goTo(i){current=i;}</script></body></html>""", encoding="utf-8")
         rc, log = self.run_tool("--check-only", out)
         self.assertEqual(rc, 1)
         self.assertIn("cut.mp4", log)
