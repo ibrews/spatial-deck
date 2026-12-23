@@ -243,7 +243,7 @@ def main() -> int:
         return 2
 
     try:
-        parsed_chapters = parse(args.md.read_text())
+        parsed_chapters = parse(args.md.read_text(encoding="utf-8"))
     except ValueError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 3
@@ -302,7 +302,7 @@ def main() -> int:
     digest = hashlib.sha1(args.md.read_bytes()).hexdigest()[:8]
     out_path = args.out or (REPO_ROOT / "tools" / f"imported-{stem}-{digest}.json")
     payload = built if len(built) > 1 else built[0]
-    out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False))
+    out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     try:
         rel = str(out_path.relative_to(REPO_ROOT))
     except ValueError:

@@ -199,7 +199,7 @@ def main() -> int:
 
     text = "\n".join(out_lines).rstrip() + "\n"
     if args.out:
-        args.out.write_text(text)
+        args.out.write_text(text, encoding="utf-8")
         print(f"[done] Wrote {args.out}", file=sys.stderr)
     else:
         sys.stdout.write(text)

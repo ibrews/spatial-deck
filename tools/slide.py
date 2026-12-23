@@ -57,7 +57,7 @@ def node_meta(files):
     if not files:
         return []
     try:
-        r = subprocess.run(["node", "-e", META_JS, *map(str, files)], capture_output=True, text=True, timeout=60)
+        r = subprocess.run(["node", "-e", META_JS, *map(str, files)], capture_output=True, text=True, timeout=60, encoding="utf-8")
     except FileNotFoundError:
         sys.exit("slide.py: node is not on PATH (it reads slide.js metadata)")
     if r.returncode:
@@ -237,8 +237,8 @@ def sha256(p):
 
 
 def git_head(d):
-    r = subprocess.run(["git", "-C", str(d), "rev-parse", "HEAD"], capture_output=True, text=True)
-    r2 = subprocess.run(["git", "-C", str(d), "remote", "get-url", "origin"], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", str(d), "rev-parse", "HEAD"], capture_output=True, text=True, encoding="utf-8")
+    r2 = subprocess.run(["git", "-C", str(d), "remote", "get-url", "origin"], capture_output=True, text=True, encoding="utf-8")
     return (r.stdout.strip() or None), (r2.stdout.strip() or None)
 
 
@@ -248,11 +248,11 @@ def unpublished(root, commit, origin, paths):
     if not commit:
         return []
     rel = [str(Path(p).resolve().relative_to(root.resolve())) for p in paths if Path(p).exists()]
-    r = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--ignored", "--", *rel], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--ignored", "--", *rel], capture_output=True, text=True, encoding="utf-8")
     kind = {"??": "untracked", "!!": "ignored (never committed)"}
     out = [f"{kind.get(l[:2], 'uncommitted change')}: {l[3:]}" for l in r.stdout.splitlines() if l.strip()]
     if origin:
-        rb = subprocess.run(["git", "-C", str(root), "branch", "-r", "--contains", commit], capture_output=True, text=True)
+        rb = subprocess.run(["git", "-C", str(root), "branch", "-r", "--contains", commit], capture_output=True, text=True, encoding="utf-8")
         if not rb.stdout.strip():
             out.append(f"commit {commit[:7]} is not on any remote branch of {origin} (push it)")
     return out

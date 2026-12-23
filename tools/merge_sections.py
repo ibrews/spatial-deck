@@ -95,16 +95,16 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
-    chapter = json.loads(args.chapter.read_text())
+    chapter = json.loads(args.chapter.read_text(encoding="utf-8"))
     block = emit_chapter(chapter)
-    html = args.html.read_text()
+    html = args.html.read_text(encoding="utf-8")
     patched = splice(html, block)
 
     if args.dry_run:
         print(block)
         return 0
 
-    args.html.write_text(patched)
+    args.html.write_text(patched, encoding="utf-8")
     print(f"[done] Merged {len(chapter.get('cases', []))} cases into {args.html.name}",
           file=sys.stderr)
     return 0
