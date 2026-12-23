@@ -474,6 +474,10 @@ def call_json(model: str, prompt: str, *, endpoint: str | None = None, timeout: 
 
 
 if __name__ == "__main__":
+    # Windows pipes default to cp1252, which cannot print the symbols used here.
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     import argparse
     ap = argparse.ArgumentParser(description="Provider-chain diagnostic / ping")
     ap.add_argument("--probe-only", action="store_true", help="resolve, don't generate")
