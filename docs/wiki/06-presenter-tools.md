@@ -54,6 +54,27 @@ works from `file://` too. On a very heavy deck, turn **Previews** off: they load
 
 ---
 
+## Rehearsing (the Timing page)
+
+Start the clock, give the talk, then press **Timing** in the presenter window.
+
+- Each run is a column: the time you spent on every slide next to the plan. The heading names the slides that ran longest over what their notes suggest.
+- **Plan from this run** makes your real pace the plan. The strip, "behind" and "Ends at" then follow how you talk instead of a word count. A slide the run skipped keeps its own time.
+- **Copy as a table** gives you Markdown for your notes.
+- A run counts after one minute and three slides. The closing slide is left out, because questions happen there.
+- Runs are matched by slide title, so adding or moving slides keeps them. Renaming a slide starts it afresh. They stay in this browser, 12 at most, and are saved every few seconds.
+
+Where the plan comes from, first match wins: a run you chose, `secs` on the slide, the notes at 150 words per minute.
+
+## Running Late
+
+- **Shorter cut:** with `CUTS` in the deck, the menu next to Start shows when each cut would end if you switched now. Choosing one drops slides ahead of you only. Your slot does not change, and slides you have passed do not move.
+- **One slide:** press `/`, then **Skip** beside it. **Keep** brings it back. The audience sees neither.
+
+Both survive a reload. How to mark slides for a cut: [Content Authoring](02-content-authoring.md#length-cuts).
+
+---
+
 ## Inline Notes Drawer (`Shift+N`)
 
 Press `Shift+N` to toggle a notes drawer that slides up from the bottom of the deck window. Good for single-screen setups where a popup isn't practical.

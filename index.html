@@ -83,6 +83,12 @@ const BONUS = { year:'BONUS', title:'The Best XR Project\nIs the One You Don\u20
    The agenda lists SECTIONS itself (lesson.short), so it can't drift from the chapters. Open with the agenda,
    not a bio: put credentials in the chapter where they back up a point. Delete either object to drop its slide.
    Lint: python3 tools/lint_deck.py (warns when either is missing). Why: docs/wiki/02-content-authoring.md. */
+/* ── Length cuts (optional) ─────────────────────────────────────────────────────────────
+   One deck, several slots. The first cut is the default; ?cut=20 opens another; the presenter window can switch to a
+   shorter one while you talk. Mark what drops out with `only` on a chapter or a case (no `only` = in every cut):
+     { year:'CH 4', only:'40', lesson:{…}, cases:[…] }        { title:'Deep dive', only:['40','30'], … }
+   `secs` on a lesson or case is your own planned time for it; without it the plan is a word count of the notes.
+     Example:  const CUTS = [{ id:'40', label:'40 minutes', minutes:40 }, { id:'20', label:'20 minutes', minutes:20 }]; */
 const AGENDA = { title:'What We\u2019ll Cover', time:'20 minutes', questions:'Questions at the end',
   why:'If you\u2019re weighing an XR project, these ideas save you the most expensive mistakes \u2014 whether or not you ever hire a studio.' };
 const TAKEAWAYS = { title:'What to Remember',
@@ -2152,6 +2158,32 @@ SD._wire();
 // Navigation
 let current=1,total=allSlides.length,direction=1;
 function nextVisible(f,d){let i=f;for(let n=0;n<total;n++){i=(i+d+total)%total;if(allSlides[i].dataset.hidden!=='1')return i;}return f;}
+// =====================================================================
+// FEATURE: CUTS — one deck, several lengths. CUTS names them; `only` on a chapter or a case says which cuts it belongs to.
+// ?cut=<id> picks one, and the presenter window can switch while you talk: that only touches slides you have not reached.
+// =====================================================================
+const _cuts=typeof CUTS!=='undefined'&&Array.isArray(CUTS)?CUTS.filter(c=>c&&c.id!=null).map(c=>({...c,id:String(c.id),label:String(c.label||c.id)})):[];
+let _cut=_cuts.length?_cuts[0].id:'',_cutMin=0;
+const _caseOf=sl=>{const s=SECTIONS[+sl.dataset.section];return s&&sl.dataset.type==='case'?s.cases[+sl.dataset.caseIndex]:null;};
+function _slideIn(i,id){const sl=allSlides[i],s=SECTIONS[+sl.dataset.section];if(!s||(sl.dataset.type!=='lesson'&&sl.dataset.type!=='case'))return true;
+  const ok=o=>o==null||[].concat(o).map(String).includes(id);return ok(s.only)&&ok(_caseOf(sl)?.only);}
+// Chapters the audience will see, in order: what the agenda, the map and the "Third: …" signposts count.
+function _liveSections(){const on=new Set();allSlides.forEach(s=>{if(s.dataset.hidden!=='1'&&(s.dataset.type==='lesson'||s.dataset.type==='case'))on.add(+s.dataset.section);});return SECTIONS.map((_,i)=>i).filter(i=>on.has(i));}
+function applyCut(id,all){const c=_cuts.find(x=>x.id===String(id));if(!c)return false;const live=!!_talkStartTime&&!all;_cut=c.id;
+  allSlides.forEach((s,i)=>{if(live&&i<=current)return;const out=!_slideIn(i,c.id);
+    if(out&&s.dataset.hidden!=='1'){s.dataset.hidden='1';s.dataset.cut='1';}else if(!out&&s.dataset.cut==='1'){delete s.dataset.hidden;delete s.dataset.cut;}});
+  if(!live)_cutMin=+c.minutes||0;  // a switch in mid-talk shortens the talk, not the slot you were given
+  _syncSections();if(typeof stageChanged==='function'&&window._sdBooted)stageChanged();return true;}
+function toggleSkip(i){const s=allSlides[i];if(!s||i===current||s.dataset.type==='settings')return;if(s.dataset.hidden==='1'){delete s.dataset.hidden;delete s.dataset.cut;}else s.dataset.hidden='1';_syncSections();stageChanged();}
+function _syncSections(){const on=_liveSections(),ag=deck.querySelector('.slide-agenda');
+  if(ag&&_cuts.length){[...ag.querySelectorAll('.agenda-list li')].forEach((li,i)=>{const k=on.indexOf(i);li.style.display=k<0?'none':'';li.querySelector('.ag-n').textContent=String(k+1).padStart(2,'0');});
+    ag.querySelector('.agenda-list').style.setProperty('--ag-cols',on.length<=5?Math.max(1,on.length):Math.ceil(on.length/2));
+    const t=ag.querySelector('.ey-badge');if(t&&_cutMin)t.textContent=_cutMin+' minutes';}
+  if(typeof MSEC!=='undefined'&&MSEC.join()!==on.join()){MSEC=on;mapDone=false;}}
+if(_cuts.length){const q=new URLSearchParams(location.search).get('cut');
+  if(q&&!_cuts.some(c=>c.id===q))console.warn('?cut='+q+' is not one of this deck\u2019s cuts: '+_cuts.map(c=>c.id).join(', '));
+  SECTIONS.forEach((s,i)=>[s,...(s.cases||[])].forEach(x=>[].concat(x.only??[]).forEach(o=>{if(!_cuts.some(c=>c.id===String(o)))console.warn('chapter '+i+': only names an unknown cut "'+o+'"');})));}
+
 const transitionTimers=new WeakMap();
 function setTransition(slide,name){
   clearTimeout(transitionTimers.get(slide));
@@ -2289,11 +2321,10 @@ allSlides.forEach(sl=>{if(sl.dataset.type!=='case')return;const mount=sl.querySe
 
 // Map constellation
 let mapDone=false;const LSHORT=SECTIONS.map(s=>s.lesson.short||s.lesson.title.split('\n')[0]);
-const MX=500,MY=290,MR=200,SDEG=90,STEP=360/SECTIONS.length;
-function mPos(i){const a=(SDEG+i*STEP)*Math.PI/180;return{x:MX+MR*Math.cos(a),y:MY+MR*Math.sin(a)};}
-const CL=[];for(let i=0;i<SECTIONS.length;i++)CL.push([i,(i+2)%SECTIONS.length]);
-const CA=mPos(SECTIONS.length-1),CB={x:MX+MR*1.35,y:MY+MR*0.85};
-function startMap(){if(mapDone)return;mapDone=true;const svg=document.getElementById('map-svg');svg.innerHTML='';const CIRC=2*Math.PI*MR;
+const MX=500,MY=290,MR=200,SDEG=90;let MSEC=SECTIONS.map((_,i)=>i);  // chapters on the map; a cut drops some
+function mPos(i){const a=(SDEG+i*360/(MSEC.length||1))*Math.PI/180;return{x:MX+MR*Math.cos(a),y:MY+MR*Math.sin(a)};}
+const CB={x:MX+MR*1.35,y:MY+MR*0.85};
+function startMap(){if(mapDone)return;mapDone=true;const svg=document.getElementById('map-svg');svg.innerHTML='';const CIRC=2*Math.PI*MR,N=MSEC.length,CL=MSEC.map((_,i)=>[i,(i+2)%N]),CA=mPos(N-1);
 const defs=svgE('defs');const f=svgE('filter',{id:'gl',x:'-40%',y:'-40%',width:'180%',height:'180%'});f.appendChild(svgE('feGaussianBlur',{stdDeviation:'3',result:'b'}));const mg=svgE('feMerge');mg.appendChild(svgE('feMergeNode',{in:'b'}));mg.appendChild(svgE('feMergeNode',{in:'SourceGraphic'}));f.appendChild(mg);defs.appendChild(f);svg.appendChild(defs);
 svg.appendChild(svgE('circle',{cx:MX,cy:MY,r:MR,fill:'none',stroke:'rgba(0,212,255,.12)','stroke-width':'1.5'}));
 CL.forEach(([a,b])=>{const pa=mPos(a),pb=mPos(b);const l=svgE('line',{x1:pa.x,y1:pa.y,x2:pb.x,y2:pb.y,stroke:'rgba(0,212,255,.10)','stroke-width':'0.7',opacity:'0'});l.style.transition='opacity .6s';svg.appendChild(l);setTimeout(()=>l.setAttribute('opacity','1'),1800+a*200);});
@@ -2301,7 +2332,7 @@ const ring=svgE('circle',{cx:MX,cy:MY,r:MR,fill:'none',stroke:'rgba(0,212,255,.8
 const rs=performance.now();(function ar(now){const k=Math.min(1,(now-rs)/2200);const e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;ring.setAttribute('stroke-dashoffset',CIRC*(1-e));if(k<1)requestAnimationFrame(ar);})(rs);
 const cc={x:(CA.x+CB.x)/2+30,y:(CA.y+CB.y)/2+20};const cord=svgE('path',{d:`M${CA.x} ${CA.y} Q${cc.x} ${cc.y} ${CB.x} ${CB.y}`,fill:'none',stroke:'rgba(245,158,11,.55)','stroke-width':'1.8','stroke-dasharray':'200','stroke-dashoffset':'200','stroke-linecap':'round',filter:'url(#gl)'});svg.appendChild(cord);
 setTimeout(()=>{const t0=performance.now();(function ac(now){const k=Math.min(1,(now-t0)/800);cord.setAttribute('stroke-dashoffset',200*(1-k));if(k<1)requestAnimationFrame(ac);})(t0);},2400);
-for(let i=0;i<SECTIONS.length;i++){const p=mPos(i),dx=p.x-MX,dy=p.y-MY,len=Math.hypot(dx,dy),ld=34,lx=p.x+(dx/len)*ld,ly=p.y+(dy/len)*ld;const anc=p.x>MX+20?'start':p.x<MX-20?'end':'middle';const g=svgE('g',{opacity:'0',style:'cursor:pointer'});g.style.transition='opacity .4s';g.appendChild(svgE('circle',{cx:p.x,cy:p.y,r:'16',fill:'rgba(0,212,255,.02)',stroke:'rgba(0,212,255,.08)','stroke-width':'0.5'}));g.appendChild(svgE('circle',{cx:p.x,cy:p.y,r:'4.5',fill:'rgba(0,212,255,.15)',stroke:'rgba(0,212,255,.65)','stroke-width':'1.5'}));const yr=svgE('text',{x:lx,y:ly,'text-anchor':anc,fill:'rgba(0,212,255,.8)','font-family':'Space Grotesk,sans-serif','font-size':'10.5','font-weight':'600','letter-spacing':'1.2'});yr.textContent=SECTIONS[i].year;g.appendChild(yr);const tl=svgE('text',{x:lx,y:ly+14,'text-anchor':anc,fill:'rgba(255,255,255,.4)','font-family':'Space Grotesk,sans-serif','font-size':'7','font-weight':'500','letter-spacing':'1'});tl.textContent=LSHORT[i];g.appendChild(tl);g.addEventListener('click',()=>{if(window._moveMode)return;let li=lessonIdxs[i];if(li===undefined){const found=allSlides.findIndex(sl=>sl.dataset.type==='case'&&sl.dataset.section===String(i));if(found>=0)li=found;}if(li!==undefined)goTo(li);});svg.appendChild(g);setTimeout(()=>g.setAttribute('opacity','1'),600+i*300);}
+for(let j=0;j<N;j++){const i=MSEC[j],p=mPos(j),dx=p.x-MX,dy=p.y-MY,len=Math.hypot(dx,dy),ld=34,lx=p.x+(dx/len)*ld,ly=p.y+(dy/len)*ld;const anc=p.x>MX+20?'start':p.x<MX-20?'end':'middle';const g=svgE('g',{opacity:'0',style:'cursor:pointer'});g.style.transition='opacity .4s';g.appendChild(svgE('circle',{cx:p.x,cy:p.y,r:'16',fill:'rgba(0,212,255,.02)',stroke:'rgba(0,212,255,.08)','stroke-width':'0.5'}));g.appendChild(svgE('circle',{cx:p.x,cy:p.y,r:'4.5',fill:'rgba(0,212,255,.15)',stroke:'rgba(0,212,255,.65)','stroke-width':'1.5'}));const yr=svgE('text',{x:lx,y:ly,'text-anchor':anc,fill:'rgba(0,212,255,.8)','font-family':'Space Grotesk,sans-serif','font-size':'10.5','font-weight':'600','letter-spacing':'1.2'});yr.textContent=SECTIONS[i].year;g.appendChild(yr);const tl=svgE('text',{x:lx,y:ly+14,'text-anchor':anc,fill:'rgba(255,255,255,.4)','font-family':'Space Grotesk,sans-serif','font-size':'7','font-weight':'500','letter-spacing':'1'});tl.textContent=LSHORT[i];g.appendChild(tl);g.addEventListener('click',()=>{if(window._moveMode)return;let li=lessonIdxs[i];if(li===undefined){const found=allSlides.findIndex(sl=>sl.dataset.type==='case'&&sl.dataset.section===String(i));if(found>=0)li=found;}if(li!==undefined)goTo(li);});svg.appendChild(g);setTimeout(()=>g.setAttribute('opacity','1'),600+i*300);}
 const bg=svgE('g',{opacity:'0',style:'cursor:pointer'});bg.style.transition='opacity .4s';bg.appendChild(svgE('circle',{cx:CB.x,cy:CB.y,r:'6',fill:'rgba(245,158,11,.3)',stroke:'rgba(245,158,11,.7)','stroke-width':'1.5'}));const bl=svgE('text',{x:CB.x+14,y:CB.y+4,fill:'rgba(245,158,11,.8)','font-family':'Space Grotesk,sans-serif','font-size':'10','font-weight':'600','letter-spacing':'1'});bl.textContent=String(BONUS.year).toUpperCase()==='BONUS'?'BONUS':BONUS.year+' BONUS';bg.appendChild(bl);bg.addEventListener('click',()=>{if(window._moveMode)return;const bi=allSlides.findIndex(s=>s.dataset.type==='bonus');if(bi>=0)goTo(bi);});svg.appendChild(bg);setTimeout(()=>bg.setAttribute('opacity','1'),3200);
 const ct=svgE('text',{x:MX,y:MY-10,'text-anchor':'middle',fill:'rgba(255,255,255,.12)','font-family':'Space Grotesk,sans-serif','font-size':'14','font-weight':'600','letter-spacing':'4'});ct.textContent='IS XR RIGHT';svg.appendChild(ct);const ct2=svgE('text',{x:MX,y:MY+12,'text-anchor':'middle',fill:'rgba(255,255,255,.08)','font-family':'Space Grotesk,sans-serif','font-size':'10','font-weight':'500','letter-spacing':'2'});ct2.textContent='FOR YOUR PROJECT?';svg.appendChild(ct2);}
 new MutationObserver(()=>{if(mapS.classList.contains('active'))startMap();}).observe(mapS,{attributes:true,attributeFilter:['class']});
@@ -2547,13 +2578,13 @@ function getSlideNotes(idx){
   const sl=allSlides[idx];if(!sl)return'';
   const ty=sl.dataset.type,si=+sl.dataset.section;
   // Numbered signpost + a breath before every section (speech coaching: numerical transitions, pause between sections)
-  if(ty==='lesson'&&SECTIONS[si]){const cue=`Signpost: "${ORDINALS[si]||'Next'}: ${_secLabel(SECTIONS[si])}." Breathe before you start.`;const n=SECTIONS[si].lesson.notes||'';return n?cue+'\n\n'+n:cue;}
+  if(ty==='lesson'&&SECTIONS[si]){const cue=`Signpost: "${ORDINALS[_liveSections().indexOf(si)]||'Next'}: ${_secLabel(SECTIONS[si])}." Breathe before you start.`;const n=SECTIONS[si].lesson.notes||'';return n?cue+'\n\n'+n:cue;}
   if(ty==='case'&&SECTIONS[si]){
     return SECTIONS[si].cases[sl.dataset.caseIndex]?.notes||'';
   }
   if(ty==='bonus')return'Bonus lesson: rally the audience. This is the call to action. Build energy and end strong.';
   if(ty==='cover')return'Welcome the audience. Wait for stragglers. Say the title, then go straight to the agenda: no bio. Mention your credentials later, in the chapter where they back up a point.';
-  if(ty==='agenda')return(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.notes)||('Tell them what you\u2019ll tell them: '+SECTIONS.map((s,i)=>(ORDINALS[i]||'Then')+', '+_secLabel(s)).join('; ')+'.'+(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.time?' It takes '+AGENDA.time+'.':'')+(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.questions?' '+AGENDA.questions+'.':'')+' Then tell them why it\u2019s worth their time'+(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.why?': '+AGENDA.why:'.')+' Pause before the first chapter.');
+  if(ty==='agenda')return(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.notes)||('Tell them what you\u2019ll tell them: '+_liveSections().map((s,i)=>(ORDINALS[i]||'Then')+', '+_secLabel(SECTIONS[s])).join('; ')+'.'+(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.time?' It takes '+AGENDA.time+'.':'')+(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.questions?' '+AGENDA.questions+'.':'')+' Then tell them why it\u2019s worth their time'+(typeof AGENDA!=='undefined'&&AGENDA&&AGENDA.why?': '+AGENDA.why:'.')+' Pause before the first chapter.');
   if(ty==='takeaways')return(typeof TAKEAWAYS!=='undefined'&&TAKEAWAYS&&TAKEAWAYS.notes)||'Tell them what you told them: only these points, then the one action. Slow down; this is what they\u2019ll repeat to someone tomorrow.';
   if(ty==='close')return'Thank the audience. Point to the QR codes. Open for questions; the threads you left open on purpose are the ones you want them to ask about.';
   if(ty==='map')return'The constellation map is a visual summary of the journey. Let it breathe for a moment before moving on.';
@@ -2590,10 +2621,36 @@ function updateNotesDrawer(){
 const _targetKey='sd-target:'+location.pathname;
 let _planCache=null,_sentDeck='';
 // Planned seconds per slide. Taken from the notes at a fixed 150 wpm, so the plan does not drift while you talk.
-function talkPlan(){if(_planCache)return _planCache;const w=window._adaptiveWpm;window._adaptiveWpm=null;_planCache=allSlides.map((_,i)=>estimateSlideDuration(i));window._adaptiveWpm=w;return _planCache;}
+function talkPlan(){if(_planCache)return _planCache;const w=window._adaptiveWpm;window._adaptiveWpm=null;const p=_planPick(),k=p?slideKeys():null;
+  _planCache=allSlides.map((_,i)=>p&&p.secs[k[i]]>0&&allSlides[i].dataset.type!=='close'?Math.round(p.secs[k[i]]):_notesPlan(i));window._adaptiveWpm=w;return _planCache;}
+// Your own `secs` for a slide, else the estimate from its notes.
+function _notesPlan(i){const s=allSlides[i],x=s.dataset.type==='lesson'?SECTIONS[+s.dataset.section]?.lesson:s.dataset.type==='agenda'?AGENDA:s.dataset.type==='takeaways'?TAKEAWAYS:_caseOf(s);return x&&+x.secs>0?+x.secs:estimateSlideDuration(i);}
+// ── Rehearsals ──
+// While the clock runs, every slide's real time is written down, so the plan can come from how you actually talk instead of
+// a word count. Runs stay in this browser (sd-runs:<path>, newest first). Slides are keyed by type and title, not number,
+// so a run still lines up after you add or move slides.
+const _runsKey='sd-runs:'+location.pathname,_planKey='sd-plan:'+location.pathname,RUNS_MAX=12;
+let _run=null;
+function slideKeys(){const n={};return allSlides.map((s,i)=>{const k=(s.dataset.type||'')+':'+getSlideTitle(i).replace(/\s+/g,' ').trim();n[k]=(n[k]||0)+1;return n[k]>1?k+' #'+n[k]:k;});}
+function readRuns(){try{const r=JSON.parse(localStorage.getItem(_runsKey)||'[]');return Array.isArray(r)?r.filter(x=>x&&x.id&&x.secs):[];}catch(e){return[];}}
+function _writeRuns(r){try{localStorage.setItem(_runsKey,JSON.stringify(r.slice(0,RUNS_MAX)));}catch(e){}}
+function markRun(){if(!_stageMode)return;if(!_talkStartTime){_run=null;return;}
+  const el=talkElapsed(),keys=markRun.k&&markRun.n===total?markRun.k:(markRun.n=total,markRun.k=slideKeys());
+  if(!_run)_run={id:Date.now(),el,at:keys[current],secs:{},target:talkTarget(),cut:_cut};
+  const d=el-_run.el;if(d>0)_run.secs[_run.at]=(_run.secs[_run.at]||0)+d;_run.el=el;_run.at=keys[current];_run.target=talkTarget();_run.cut=_cut;
+  // Under a minute is somebody checking the slides, not a rehearsal.
+  if(el>=60&&Object.keys(_run.secs).length>=3)_writeRuns([_run,...readRuns().filter(r=>r.id!==_run.id)]);}
+document.addEventListener('sd:stage',markRun);setInterval(()=>{if(_talkStartTime&&!_talkPausedAt)markRun();},5000);
+function _planPick(){try{const p=JSON.parse(localStorage.getItem(_planKey)||'null');return p&&p.secs?p:null;}catch(e){return null;}}
+function planFrom(id){const r=id&&readRuns().find(x=>x.id===+id);try{r?localStorage.setItem(_planKey,JSON.stringify({id:r.id,secs:r.secs})):localStorage.removeItem(_planKey);}catch(e){}talkPlanReset();stageChanged();}
+// Time on the closing slide is Q&A, so a run ends when you get there.
+function runReport(){const keys=slideKeys(),p=_planPick(),plan=talkPlan(),notes=allSlides.map((_,i)=>_notesPlan(i)),q=i=>allSlides[i].dataset.type==='close';
+  return{sdc:1,type:'runs',planId:p?p.id:0,cut:_cut,slides:allSlides.map((s,i)=>({i,title:getSlideTitle(i),key:keys[i],hidden:s.dataset.hidden==='1',qa:q(i),plan:plan[i],notes:notes[i]})),
+    runs:readRuns().map(r=>({id:r.id,target:r.target,cut:r.cut||'',secs:r.secs,live:!!_run&&_run.id===r.id,total:Object.entries(r.secs).reduce((a,[k,v])=>a+(k.startsWith('close:')?0:v),0)}))};}
 function talkPlanReset(){_planCache=null;_sentDeck='';}
-// Slot length in seconds: what you set in the presenter window, else the minutes in AGENDA.time, else none.
+// Slot length in seconds: what you set in the presenter window, else the cut's minutes, else AGENDA.time, else none.
 function talkTarget(){try{const v=localStorage.getItem(_targetKey);if(v!==null)return Math.max(0,+v||0);}catch(e){}
+  if(_cutMin)return _cutMin*60;
   const m=typeof AGENDA!=='undefined'&&AGENDA&&/(\d+(?:\.\d+)?)\s*(h|m)/i.exec(AGENDA.time||'');return m?Math.round(m[1]*(m[2].toLowerCase()==='h'?3600:60)):0;}
 function setTalkTarget(sec){try{sec==null?localStorage.removeItem(_targetKey):localStorage.setItem(_targetKey,String(Math.max(0,Math.round(sec))));}catch(e){}stageChanged();}
 // Where the clock is against the plan. behind = how late this slide will end if it takes its planned time from here
@@ -2613,14 +2670,18 @@ function _nextClick(){const st=stageState();if(window._arrowSubstep!==false&&st.
 function _previewURL(){const u=new URL(location.href);u.hash='';['present','ribbon','edit','vertical','notes'].forEach(k=>u.searchParams.delete(k));return u.href;}
 function _consoleDeck(){return{sdc:1,type:'deck',title:document.title,url:_previewURL(),slides:allSlides.map((sl,i)=>({i,title:getSlideTitle(i),type:sl.dataset.type||'',section:sl.dataset.section!=null?+sl.dataset.section:null,
   label:(SECTIONS[+sl.dataset.section]?.lesson?.short)||'',accent:SECTIONS[+sl.dataset.section]?.accent||'',hidden:sl.dataset.hidden==='1',secs:talkPlan()[i],notes:typeof scriptForSlide==='function'?scriptForSlide(i):getSlideNotes(i)})),remote:_remoteLink()};}
-function _consoleState(){return Object.assign({sdc:1,type:'state',next:_nextClick(),pace:talkPace(),vw:innerWidth,vh:innerHeight,phones:_phones},stageState());}
+function _consoleState(){return Object.assign({sdc:1,type:'state',next:_nextClick(),pace:talkPace(),vw:innerWidth,vh:innerHeight,phones:_phones,cut:_cut,cuts:_cutInfo()},stageState());}
+// Where each cut would end if you switched to it on this slide.
+function _cutInfo(){if(_cuts.length<2)return[];const p=talkPace(),plan=talkPlan();
+  return _cuts.map(c=>({id:c.id,label:c.label,finish:p.elapsed+Math.max(0,p.here-p.on)+plan.reduce((a,s,i)=>{const sl=allSlides[i],hid=sl.dataset.hidden==='1'&&sl.dataset.cut!=='1';return a+(i>current&&!hid&&_slideIn(i,c.id)?s:0);},0)}));}
 function _toConsole(m){if(_notesWin&&!_notesWin.closed)try{_notesWin.postMessage(m,'*');}catch(e){}}
 function sendNotesUpdate(){if(!_notesWin||_notesWin.closed)return;
   const d=_consoleDeck(),sig=JSON.stringify(d);if(sig!==_sentDeck){_sentDeck=sig;_toConsole(d);}_toConsole(_consoleState());}
 document.addEventListener('sd:stage',()=>sendNotesUpdate());
 const STAGE_CMDS={next:()=>window._sdBlank?setBlank(''):forward(),prev:()=>window._sdBlank?setBlank(''):backward(),
   goto:n=>{n=Math.trunc(+n);if(!(n>=0&&n<total))return;setBlank('');goTo(n);},black:()=>toggleBlank('black'),white:()=>toggleBlank('white'),
-  start:()=>talkResume(),pause:()=>talkPause(),reset:()=>talkReset(),target:sec=>setTalkTarget(sec)};
+  start:()=>talkResume(),pause:()=>talkPause(),reset:()=>talkReset(),target:sec=>setTalkTarget(sec),cut:id=>applyCut(id),skip:i=>toggleSkip(+i),
+  runs:()=>_toConsole(runReport()),plan:id=>{planFrom(id);_toConsole(runReport());},forget:id=>{_writeRuns(readRuns().filter(r=>r.id!==+id));_toConsole(runReport());}};
 function stageCommand(cmd,arg){const f=Object.prototype.hasOwnProperty.call(STAGE_CMDS,cmd)&&STAGE_CMDS[cmd];if(!f)return false;f(arg);stageChanged();return true;}
 addEventListener('message',e=>{const d=e.data;if(!d||d.sdc!==1||!e.source||e.source===window)return;
   let ours=e.source===_notesWin;if(!ours)try{ours=e.source.opener===window;}catch(_){}  // a window this deck opened, before or after a reload
@@ -2662,7 +2723,7 @@ function _consoleHTML(remote){return `<!DOCTYPE html><html lang="en"><head><meta
 *{box-sizing:border-box;margin:0}html,body{height:100%}
 body{--ink:#eef1f6;--mute:#98a1b0;--line:#2b3038;--bg:#14171b;--panel:#1b1f25;--ok:#5fd39b;--warn:#f4b740;--late:#ff7a6b;--teal:#36c5e0;--purple:#a78bfa;--amber:#f4b740;--rose:#fb7185;
  background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,-apple-system,'Segoe UI',sans-serif;display:grid;grid-template-rows:auto auto 1fr auto;overflow:hidden}
-button,input{font:inherit;color:inherit}button{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:8px 13px;cursor:pointer;white-space:nowrap}button:hover{border-color:#4a525e}
+button,input,select{font:inherit;color:inherit}#cut{display:none;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:8px 10px;max-width:15em}#cut.can{display:block}button{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:8px 13px;cursor:pointer;white-space:nowrap}button:hover{border-color:#4a525e}
 button:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}button[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}
 header{display:flex;align-items:center;gap:22px;padding:12px 18px 10px}.num{font-variant-numeric:tabular-nums}
 #el{font-size:2.7rem;font-weight:600;line-height:1;letter-spacing:-.02em;min-width:4.6ch}#el.paused{color:var(--mute)}
@@ -2683,7 +2744,10 @@ footer{display:flex;gap:8px;align-items:center;padding:12px 18px;border-top:1px 
 #lost{display:none;position:fixed;inset:auto 0 0;padding:14px 18px;background:var(--late);color:#2a0803;font-weight:600;z-index:5}body.lost #lost{display:block}body.lost main,body.lost header{opacity:.45}
 #pick{display:none;position:fixed;inset:0;background:rgba(8,10,12,.72);z-index:4;align-items:flex-start;justify-content:center;padding-top:8vh}#pick.open{display:flex}
 #box{width:min(620px,92vw);max-height:78vh;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;overflow:hidden}#q{background:none;border:0;border-bottom:1px solid var(--line);padding:14px 16px;outline:none;font-size:1.05rem}
-#list{overflow-y:auto}#list button{display:flex;gap:12px;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:9px 16px;white-space:normal}#list button.sel{background:#2a3039}#list .n{color:var(--mute);min-width:1.8em}#list .hid{color:var(--mute)}#list .t{margin-left:auto;color:var(--mute)}
+#list{overflow-y:auto}#list div{display:flex;align-items:center}#list div.sel{background:#2a3039}#list button{border:0;border-radius:0;background:none}#list .go{display:flex;gap:12px;flex:1;min-width:0;text-align:left;padding:9px 4px 9px 16px;white-space:normal}#list .n{color:var(--mute);min-width:1.8em}#list .hid .go{color:var(--mute);text-decoration:line-through}#list .t{margin-left:auto;color:var(--mute)}#list .sk{color:var(--mute);padding:9px 16px 9px 12px;min-width:4.6em;text-align:right}#list .sk:hover{color:var(--ink)}
+#times{display:none;position:fixed;inset:0;background:var(--bg);z-index:4;overflow:auto;padding:22px 26px 60px}#times.open{display:block}#times h1{font-size:1.45rem;font-weight:600;text-wrap:balance}#times p{color:var(--mute);margin:6px 0 16px;max-width:46em}
+#times .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}#times table{border-collapse:collapse;width:100%;max-width:1100px}#times th,#times td{padding:7px 12px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}#times th{color:var(--mute);font-weight:500;font-size:.86rem}#times th:nth-child(2),#times td:nth-child(2){text-align:left;white-space:normal;width:99%}#times td:first-child{color:var(--mute)}
+#times .over{color:var(--late)}#times .under{color:var(--ok)}#times .off{color:var(--mute)}#times tfoot td{font-weight:600;border-bottom:0}
 @media(max-width:820px){main{grid-template-columns:1fr;overflow-y:auto}.pv.nx{width:56%}#notes{overflow:visible}header{flex-wrap:wrap;gap:12px}}
 #ph{display:none}#ph.can{display:block}#link{display:none;position:fixed;inset:0;background:rgba(8,10,12,.82);z-index:6;align-items:center;justify-content:center}#link.open{display:flex}
 #link div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px;width:min(420px,92vw);text-align:center}#link img{width:260px;height:260px;border-radius:6px;display:block;margin:0 auto 14px}#link p{color:var(--mute);margin-top:10px;text-align:left}#link code{color:var(--ink);word-break:break-all;font-size:.85rem}
@@ -2692,22 +2756,23 @@ body.remote{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;hei
 body.remote button{touch-action:manipulation;user-select:none;-webkit-user-select:none}body.remote footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}
 @media(max-width:820px),(max-height:480px){body.remote header{padding:10px 14px 8px;gap:4px 14px}body.remote #el{font-size:2rem}body.remote #pace{font-size:1.05rem}body.remote #clock,body.remote #slot,body.remote .slotw{display:none}body.remote .grp button{padding:7px 11px}
  body.remote #strip{margin:0 14px 10px}body.remote main{display:flex;flex-direction:column;gap:10px;padding:0 14px;overflow:hidden}body.remote #prev{flex:none;gap:5px;overflow:visible}body.remote .pv{width:58%}body.remote .pv.nx{display:none}body.remote #notes{overflow-y:auto;flex:1;font-size:calc(1.25rem*var(--z,1));padding:0 4px 24px 0}
- body.remote footer{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;padding:10px 14px max(12px,env(safe-area-inset-bottom))}body.remote footer .sp,body.remote #wht{display:none}body.remote footer button{padding:10px 0;font-size:.86rem;min-width:0}
+ body.remote footer{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;padding:10px 14px max(12px,env(safe-area-inset-bottom))}body.remote footer .sp,body.remote #wht,body.remote #tim{display:none}body.remote footer button{padding:10px 0;font-size:.86rem;min-width:0}
  body.remote #back{grid-column:span 3;order:-2;padding:26px 0;font-size:1.05rem}body.remote #next{grid-column:span 5;order:-1;padding:26px 0;font-size:1.25rem}body.remote #blk,body.remote #find,body.remote #pvb{grid-column:span 2}}
 body.remote #lost{inset:0 0 auto;padding-top:calc(14px + env(safe-area-inset-top))}
 @media(max-height:480px) and (orientation:landscape){body.remote header{padding:6px 14px}body.remote #el{font-size:1.5rem}body.remote #strip{margin-bottom:6px}body.remote .pv{display:none}body.remote footer{padding-top:6px}body.remote #next,body.remote #back{padding:10px 0}}
 </style></head><body${remote?' class="remote"':''}>
 <header><div id="el" class="num" title="Time since you started">00:00</div><div><div id="pace">Not started</div><div id="fin"><span id="ft"></span><span class="slotw"> in a </span><input id="slot" class="num" inputmode="decimal" aria-label="Slot length in minutes"><span class="slotw"> min slot</span></div></div>
-<span class="sp"></span><div class="grp"><button id="run">Start</button><button id="reset">Reset</button></div><div id="clock" class="num"></div></header>
+<span class="sp"></span><select id="cut" aria-label="Length"></select><div class="grp"><button id="run">Start</button><button id="reset">Reset</button></div><div id="clock" class="num"></div></header>
 <div id="strip" aria-hidden="true"></div>
 <main><div id="prev"><div class="pv" id="pn"><div class="cv"></div></div><div class="cap"><span id="cn" class="num"></span><b id="ct"></b><span id="cs" class="num"></span></div>
 <div class="pv nx" id="px"><div class="cv">End of the deck</div></div><div class="cap"><span id="xl">Next click</span><b id="xt"></b></div></div>
 <div id="notes" tabindex="0"></div></main>
 <footer><button id="back">Back</button><button id="next">Next</button><button id="blk" aria-pressed="false">Black</button><button id="wht" aria-pressed="false">White</button><span class="sp"></span>
-<button id="ph">Phone</button><button id="find">Slides</button><button id="pvb" aria-pressed="true">Previews</button><button id="sm" aria-label="Smaller notes">A&minus;</button><button id="lg" aria-label="Larger notes">A+</button></footer>
+<button id="ph">Phone</button><button id="find">Slides</button><button id="tim">Timing</button><button id="pvb" aria-pressed="true">Previews</button><button id="sm" aria-label="Smaller notes">A&minus;</button><button id="lg" aria-label="Larger notes">A+</button></footer>
 <div id="lost" role="alert">${remote?'No answer from the laptop. Presses are not being sent. Walk closer, or use the laptop: the deck itself is fine.':'The deck window stopped answering. If it is still on the projector, reload it (Ctrl/Cmd+R): it comes back on this slide.'}</div>
 <div id="link"><div><img alt="QR code for the phone remote"><code></code><p>Scan it with your phone, on the same network as this computer. If venue Wi-Fi keeps the two apart, turn on the phone\u2019s hotspot, join it from here and start present.py again. Anyone with this code can drive the talk, so keep it off the projector.</p></div></div>
 <div id="pick"><div id="box"><input id="q" placeholder="Slide number or words" aria-label="Find a slide" autocomplete="off"><div id="list"></div></div></div>
+<div id="times"></div>
 <script>(${_consoleApp})(${!!remote});<\/script></body></html>`;}
 // Runs inside the presenter window, or on a phone (remote): only what arrives in messages, nothing from the deck's scope.
 function _consoleApp(remote){
@@ -2731,7 +2796,8 @@ function _consoleApp(remote){
     for(const k in frames)if(e.source===frames[k].contentWindow){if(d.type==='preview-ready')showIn(k);return;}
     if(!remote&&e.source===window.opener)got(d);});
   function got(d){last=Date.now();document.body.classList.remove('lost');
-    if(d.type==='deck'){Object.assign(D,d);document.title='Presenter · '+d.title;strip();fresh=false;S=S||null;}
+    if(d.type==='deck'){Object.assign(D,d);document.title='Presenter · '+d.title;strip();if($('pick').classList.contains('open')){hits=hits.map(h=>D.slides[h.i]);list(true);}fresh=false;S=S||null;}
+    else if(d.type==='runs')times(d);
     else if(d.type==='state'){if(!D.slides.length)return;const p=S;S=d;draw(p);}}
   if(remote){let es=null;const open=()=>{if(es)es.close();es=new EventSource('/_sd/events?as=phone');es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='gone')lose();else if(d.type==='alive'){last=Date.now();document.body.classList.remove('lost');}else got(d);};};open();
     // A locked phone drops the connection; pick it up the moment the screen is back instead of waiting for a retry.
@@ -2756,6 +2822,8 @@ function _consoleApp(remote){
     $('blk').setAttribute('aria-pressed',S.blank==='black');$('wht').setAttribute('aria-pressed',S.blank==='white');
     if(moved||$('notes').dataset.v!==(s.notes||'')){const el=$('notes');el.dataset.v=s.notes||'';el.textContent='';const m=/^(Signpost: [^\n]*)\n\n([\s\S]*)$/.exec(s.notes||'');
       if(m){const c=document.createElement('div');c.className='cue';c.textContent=m[1];el.append(c,document.createTextNode('\n'+m[2]));}else el.textContent=s.notes||'';if(moved)el.scrollTop=0;}
+    const cs=S.cuts||[],cu=$('cut'),cl=cs.map(c=>c.id+'|'+c.label+', '+(S.running||S.paused?'ends '+new Date(Date.now()+(c.finish-P.elapsed)*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):span(c.finish)));
+    cu.classList.toggle('can',cs.length>1);if(document.activeElement!==cu){if(cu.dataset.v!==cl.join('\n')){cu.dataset.v=cl.join('\n');cu.textContent='';cl.forEach(t=>{const o=document.createElement('option');o.value=t.split('|')[0];o.textContent=t.slice(o.value.length+1);cu.appendChild(o);});}cu.value=S.cut;}
     let acc=0,x=null;const w=$('strip').clientWidth;
     $('strip').querySelectorAll('i').forEach(i=>{const k=+i.dataset.i;i.classList.toggle('done',k<S.slide);i.classList.toggle('now',k===S.slide);});
     // the marker sits where the plan says you should be by now
@@ -2776,16 +2844,39 @@ function _consoleApp(remote){
   const pvs=()=>{document.body.classList.toggle('nopv',!cfg.pv);$('pvb').setAttribute('aria-pressed',cfg.pv);if(!cfg.pv){for(const k in frames)frames[k].remove();frames={};want={};}else if(S){want={};draw(S);}};
   on('pvb',()=>{cfg.pv=!cfg.pv;keep();pvs();});pvs();
   $('slot').addEventListener('change',e=>{const v=parseFloat(e.target.value);cmd('target',isFinite(v)?v*60:0);e.target.blur();});
+  $('cut').addEventListener('change',e=>{cmd('cut',e.target.value);e.target.blur();});
+  // ── timing: planned against rehearsed, slide by slide ──
+  on('tim',()=>cmd('runs'));
+  function times(R){const el=$('times');el.textContent='';el.classList.add('open');
+    const add=(p,t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;p.appendChild(n);return n;},when=r=>new Date(r.id).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+    const btn=(p,t,f)=>{const b=add(p,'button',t);b.onclick=f;return b;},runs=R.runs.slice(0,4),L=runs[0],diff=(a,b)=>(a>=b?'+':'\u2212')+span(a-b);
+    const rows=R.slides.filter(s=>!s.qa&&(!s.hidden||runs.some(r=>r.secs[s.key]))&&(s.plan||0)>0);
+    const vis=rows.filter(s=>!s.hidden),sum=k=>vis.reduce((a,s)=>a+s[k],0);
+    if(!L){add(el,'h1','No rehearsals yet');add(el,'p','Start the clock and give the talk. The time you spend on each slide is recorded here, and it can become the plan for the next run. A run counts after one minute and three slides.');}
+    else{const seen=rows.filter(s=>L.secs[s.key]),worst=seen.map(s=>[L.secs[s.key]-s.notes,s]).sort((a,b)=>b[0]-a[0]).filter(x=>x[0]>=15).slice(0,3),part=vis.some(s=>!L.secs[s.key]);
+      add(el,'h1',when(L)+': '+span(L.total)+(part?' for '+seen.length+' of '+vis.length+' slides':L.target?', '+span(L.total-L.target)+(L.total>L.target?' over':' under')+' your '+Math.round(L.target/60)+' minutes':''));
+      add(el,'p',(worst.length?'Longest over what the notes suggest: '+worst.map(([d,s])=>s.title+' (+'+span(d)+')').join(', ')+'.':'No slide ran 15 seconds over what its notes suggest.')+' The closing slide is left out, because that is where questions happen.');}
+    const bar=add(el,'div',null,'bar');btn(bar,'Back to the talk',()=>el.classList.remove('open'));
+    if(L){if(R.planId!==L.id)btn(bar,'Plan from this run',()=>cmd('plan',L.id));}
+    if(R.planId)btn(bar,'Plan from the notes',()=>cmd('plan',''));
+    if(L){btn(bar,'Copy as a table',e=>{const t=['| # | Slide | Plan | '+runs.map(when).join(' | ')+' |','|---|---|---|'+runs.map(()=>'---|').join('')].concat(rows.map(s=>'| '+s.i+' | '+s.title.replace(/\|/g,'/')+' | '+span(s.plan)+' | '+runs.map(r=>r.secs[s.key]?span(r.secs[s.key]):'').join(' | ')+' |')).join('\n');
+        const b=e.currentTarget,done=()=>{b.textContent='Copied';setTimeout(()=>{b.textContent='Copy as a table';},1500);};const old=()=>{const a=add(el,'textarea',t);a.select();document.execCommand('copy');a.remove();done();};navigator.clipboard?navigator.clipboard.writeText(t).then(done,old):old();});
+      if(!L.live){let sure=0;btn(bar,'Delete this run',e=>{if(!sure){sure=1;e.currentTarget.textContent='Press again to delete';return;}cmd('forget',L.id);});}}
+    const tb=add(el,'table'),h=add(add(tb,'thead'),'tr');['#','Slide',R.planId?'Plan (rehearsed)':'Plan'].concat(runs.map((r,i)=>when(r)+(r.cut?' \u00b7 '+r.cut:'')),L?['Last vs. plan']:[]).forEach(t=>add(h,'th',t));
+    const b=add(tb,'tbody');rows.forEach(s=>{const tr=add(b,'tr',null,s.hidden?'off':'');add(tr,'td',s.i);add(tr,'td',s.title+(s.hidden?' (not in this cut)':''));add(tr,'td',span(s.plan));
+      runs.forEach(r=>add(tr,'td',r.secs[s.key]?span(r.secs[s.key]):''));if(L){const v=L.secs[s.key],d=v-s.plan;add(tr,'td',v?diff(v,s.plan):'',v&&Math.abs(d)>Math.max(10,s.plan*.25)?(d>0?'over':'under'):'');}});
+    const f=add(add(tb,'tfoot'),'tr');add(f,'td');add(f,'td','Total');add(f,'td',span(sum('plan')));runs.forEach(r=>add(f,'td',span(r.total)));if(L)add(f,'td',diff(L.total,rows.reduce((a,s)=>a+(L.secs[s.key]?s.plan:0),0)));}  // against the slides it reached
   // ── slide picker: private, unlike the deck's own search ──
   let hits=[],sel=0;
   function pick(open){$('pick').classList.toggle('open',open);if(open){$('q').value='';find();$('q').focus();}else $('q').blur();}
   function find(){const q=$('q').value.trim().toLowerCase();hits=D.slides.filter(s=>s.type!=='settings'&&(!q||(/^\d+$/.test(q)?String(s.i).startsWith(q):(s.title+' '+s.label+' '+s.notes).toLowerCase().includes(q))));sel=q?0:Math.max(0,hits.findIndex(s=>S&&s.i===S.slide));list();}
-  function list(){const el=$('list');el.textContent='';hits.forEach((s,k)=>{const b=document.createElement('button');b.className=(k===sel?'sel ':'')+(s.hidden?'hid':'');b.innerHTML='<span class="n num"></span><span></span><span class="t num"></span>';b.children[0].textContent=s.i;b.children[1].textContent=s.title+(s.hidden?' (hidden)':'');b.children[2].textContent=span(s.secs);b.onclick=()=>{cmd('goto',s.i);pick(false);};el.appendChild(b);if(k===sel)b.scrollIntoView({block:'nearest'});});}
+  function list(keep){const el=$('list'),top=el.scrollTop;el.textContent='';hits.forEach((s,k)=>{const w=document.createElement('div'),b=document.createElement('button'),x=document.createElement('button');w.className=(k===sel?'sel ':'')+(s.hidden?'hid':'');b.className='go';b.innerHTML='<span class="n num"></span><span></span><span class="t num"></span>';x.className='sk';x.textContent=s.hidden?'Keep':'Skip';x.setAttribute('aria-label',(s.hidden?'Keep ':'Skip ')+s.title);x.onclick=()=>cmd('skip',s.i);if(S&&s.i===S.slide)x.style.visibility='hidden';b.children[0].textContent=s.i;b.children[1].textContent=s.title;b.children[2].textContent=span(s.secs);b.onclick=()=>{cmd('goto',s.i);pick(false);};w.append(b,x);el.appendChild(w);if(k===sel&&!keep)w.scrollIntoView({block:'nearest'});});if(keep)el.scrollTop=top;}
   // ── the phone's address, shown here and never on the projector ──
   on('ph',()=>{if(!D.remote)return;$('link').querySelector('img').src=D.remote.qr;$('link').querySelector('code').textContent=D.remote.url;$('link').classList.add('open');});
   $('link').addEventListener('click',()=>$('link').classList.remove('open'));
   on('find',()=>pick(true));$('q').addEventListener('input',find);$('pick').addEventListener('click',e=>{if(e.target===$('pick'))pick(false);});
   addEventListener('keydown',e=>{
+    if($('times').classList.contains('open')){if(e.key==='Escape'){$('times').classList.remove('open');return;}if(e.target.tagName==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;}
     if(e.key==='Escape'&&$('link').classList.contains('open')){$('link').classList.remove('open');return;}
     if($('pick').classList.contains('open')){if(e.key==='Escape')pick(false);else if(e.key==='Enter'){if(hits[sel])cmd('goto',hits[sel].i);pick(false);}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){sel=(sel+(e.key==='ArrowDown'?1:-1)+hits.length)%(hits.length||1);list();}else return;e.preventDefault();return;}
     if(e.target.tagName==='INPUT'){if(e.key==='Enter')e.target.blur();return;}
@@ -3963,11 +4054,15 @@ const _liveKey='sd-live:'+location.pathname;
 const LIVE_RELOAD_MAX=6*3600e3,LIVE_OFFER_MAX=30*60e3;
 let _lastLive='';
 function _saveLive(){if(!_stageMode||!window._sdBooted)return;
-  const st=stageState(),d={v:1,slide:st.slide,step:st.step,start:_talkStartTime,pausedAt:_talkPausedAt,from:_talkFrom,slideEl:_slideEl,slideAt:_slideAt,ts:Date.now()};
+  const st=stageState(),d={v:1,slide:st.slide,step:st.step,start:_talkStartTime,pausedAt:_talkPausedAt,from:_talkFrom,slideEl:_slideEl,slideAt:_slideAt,cut:_cut,cutMin:_cutMin,hid:allSlides.reduce((a,s,i)=>{if(s.dataset.hidden==='1')a.push(s.dataset.cut==='1'?-i:i);return a;},[]),run:_run&&{id:_run.id,el:_run.el,at:_run.at},ts:Date.now()};
   const j=JSON.stringify(d);_lastLive=j;
   try{sessionStorage.setItem(_liveKey,j);if(_talkStartTime)localStorage.setItem(_liveKey,j);else localStorage.removeItem(_liveKey);}catch(e){}}
 function _readLive(store){try{const d=JSON.parse(store.getItem(_liveKey)||'null');return d&&d.v===1&&Number.isInteger(d.slide)&&d.slide>0&&d.slide<total?d:null;}catch(e){return null;}}
-function _applyLive(d){if(d.start){clearInterval(_timerInterval);_talkStartTime=d.start;_talkPausedAt=d.pausedAt||null;_talkFrom=d.from||1;_slideEl=d.slideEl||0;_slideAt=d.slideAt!=null?d.slideAt:d.slide;_firstAdvance=true;_timerInterval=_talkPausedAt?null:setInterval(updateTimers,1000);}
+function _applyLive(d){
+  if(d.cut&&_cuts.some(c=>c.id===d.cut)&&(d.start||!_params.has('cut'))){_cut=d.cut;_cutMin=d.cutMin||0;}
+  if(d.start&&Array.isArray(d.hid)){allSlides.forEach((s,i)=>{const c=i>0&&d.hid.includes(-i),h=c||d.hid.includes(i);if(h)s.dataset.hidden='1';else delete s.dataset.hidden;if(c)s.dataset.cut='1';else delete s.dataset.cut;});_syncSections();}
+  if(d.run){const r=readRuns().find(x=>x.id===d.run.id);_run={id:d.run.id,el:d.run.el,at:d.run.at,secs:r?r.secs:{},target:r?r.target:talkTarget(),cut:_cut};}
+  if(d.start){clearInterval(_timerInterval);_talkStartTime=d.start;_talkPausedAt=d.pausedAt||null;_talkFrom=d.from||1;_slideEl=d.slideEl||0;_slideAt=d.slideAt!=null?d.slideAt:d.slide;_firstAdvance=true;_timerInterval=_talkPausedAt?null:setInterval(updateTimers,1000);}
   goTo(d.slide);if(d.step)setTimeout(()=>{if(current===d.slide)showStep(d.step);},60);stageChanged();}
 function _offerResume(d){
   const el=document.createElement('div');el.id='sd-resume';el.innerHTML=`<button type="button" class="yes">Resume at slide ${d.slide} &middot; ${fmtTime(((d.pausedAt||Date.now())-d.start)/1000)}</button><button type="button" class="no" aria-label="Dismiss">&times;</button>`;
@@ -3994,6 +4089,7 @@ document.addEventListener('sd:stage',_deckWake);document.addEventListener('visib
   document.addEventListener('mousemove',show,{passive:true});document.addEventListener('mousedown',show,{passive:true});})();
 
 // Init — ?edit with no hash → land on slide 0 (settings) so user can configure first
+if(_cuts.length&&!applyCut(_params.get('cut')))applyCut(_cut);
 updateHUD();
 {
   const _hasHash=!!location.hash.replace('#','');

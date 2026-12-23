@@ -81,6 +81,26 @@ def check_outline(sections: list[dict], agenda, takeaways) -> list[dict]:
 NUM_RE = re.compile(r"\b\d[\d,]*\.?\d*\b")
 
 
+def check_cuts(sections: list[dict], cuts) -> list[dict]:
+    """`only` must name cuts that exist, or the slide silently disappears from every length of the talk."""
+    if cuts is not None and (not isinstance(cuts, list) or not all(isinstance(c, dict) and c.get("id") is not None for c in cuts)):
+        raise ValueError("CUTS must be a list of objects with an id")
+    ids = [str(c["id"]) for c in cuts or []]
+    out = [{"sev": "error", "where": "CUTS", "msg": f"cut {i!r} is defined twice"} for i in sorted(set(ids)) if ids.count(i) > 1]
+    for ci, ch in enumerate(sections):
+        for where, entry in [(f"chapter[{ci}]", ch)] + [(f"chapter[{ci}].case[{i}]", c) for i, c in enumerate(ch.get("cases") or [])]:
+            only = entry.get("only")
+            if only is None:
+                continue
+            if not ids:
+                out.append({"sev": "warn", "where": where, "msg": "has `only`, but the deck defines no CUTS, so it does nothing"})
+                continue
+            for o in only if isinstance(only, list) else [only]:
+                if str(o) not in ids:
+                    out.append({"sev": "error", "where": where, "msg": f"`only` names {o!r}, which is not a cut ({', '.join(ids)})"})
+    return out
+
+
 def _nums(s: str) -> set[str]:
     return {n.replace(",", "") for n in NUM_RE.findall(s or "")}
 
@@ -254,6 +274,7 @@ def main() -> int:
     for i, ch in enumerate(sections):
         findings.extend(check_chapter(ch, i))
     findings.extend(check_outline(sections, extract_const(args.html, "AGENDA"), extract_const(args.html, "TAKEAWAYS")))
+    findings.extend(check_cuts(sections, extract_const(args.html, "CUTS")))
 
     totals = {"error": 0, "warn": 0, "info": 0}
     for f in findings:

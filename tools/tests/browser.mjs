@@ -31,10 +31,11 @@ export async function serve(dir = ROOT) {
 }
 
 // Serve index.html with a different SECTIONS (and AGENDA, when given) so a test never depends on the sample talk.
-export async function withSections(context, sections, agenda) {
+export async function withSections(context, sections, agenda, cuts) {
   let html = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   if (sections) html = html.replace(/const SECTIONS = \[[\s\S]*?\n\];\n/, () => `const SECTIONS = ${JSON.stringify(sections)};\n`);
   if (agenda !== undefined) html = html.replace(/const AGENDA = \{[\s\S]*?\};\n/, () => `const AGENDA = ${JSON.stringify(agenda)};\n`);
+  if (cuts) html = html.replace(/const AGENDA = \{/, () => `const CUTS = ${JSON.stringify(cuts)};\nconst AGENDA = {`);
   await context.route((u) => u.pathname === '/' || u.pathname === '/index.html', (r) => r.fulfill({ contentType: 'text/html', body: html }));
 }
 export const MODULE_TALK = [{ year: 'CH 1', accent: 'teal', lesson: { title: 'Modules', short: 'MODULES', tagline: 'x', tags: '' }, cases: [
@@ -46,7 +47,7 @@ export const MODULE_TALK = [{ year: 'CH 1', accent: 'teal', lesson: { title: 'Mo
 export async function deckPage(browser, opts = {}) {
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, ...opts.context });
   await context.route((u) => !/^(localhost|127\.0\.0\.1)$/.test(u.hostname) && /^https?:$/.test(u.protocol), (r) => r.abort());
-  if (opts.sections || opts.agenda !== undefined) await withSections(context, opts.sections, opts.agenda);
+  if (opts.sections || opts.cuts || opts.agenda !== undefined) await withSections(context, opts.sections, opts.agenda, opts.cuts);
   const page = await context.newPage(); page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   return { context, page };
