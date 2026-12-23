@@ -123,6 +123,10 @@ class Handler(QuietHandler):
         v = c.get("sd_key_%d" % self.server.server_port)
         return bool(v) and hmac.compare_digest(v.value.encode(), self.cfg["key"].encode())
 
+    def _same_site(self):
+        origin = self.headers.get("Origin")
+        return (origin is None or urlsplit(origin).netloc == self.headers.get("Host")) and self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none")
+
     def _known_host(self):
         # A web page elsewhere can point its own name at this machine (DNS rebinding); it cannot fake the Host header.
         host = self.headers.get("Host", "").rsplit(":", 1)[0].strip("[]").lower()
@@ -156,6 +160,8 @@ class Handler(QuietHandler):
         if url.path == "/r":
             return self._phone_page()
         if url.path == "/_sd/events":
+            if not self._same_site():  # another site could not read this, but it could push the deck out of its seat
+                return self._deny()
             return self._events(parse_qs(url.query).get("as", ["phone"])[0])
         if self._hidden(url.path):
             return self._say(HTTPStatus.NOT_FOUND, "Not found")
@@ -205,9 +211,11 @@ class Handler(QuietHandler):
             self.connection.settimeout(8)  # a phone that walked out of range must not hold its slot
             while True:
                 try:
-                    m = q.get(timeout=3)
+                    m = q.get(timeout=1 if role == "deck" else 3)  # a closed deck tab only shows as a failed write
                 except queue.Empty:
-                    self.wfile.write(b": still here\n\n")
+                    # A deck behind another window may go quiet: browsers slow its timers, not its connection. Say it is there.
+                    alive = q is not self.hub.deck and self.hub.deck is not None
+                    self.wfile.write(b'data: {"type": "alive"}\n\n' if alive else b": still here\n\n")
                     continue
                 self.wfile.write(b"data: " + json.dumps(m).encode() + b"\n\n")
                 if m["type"] == "replaced":
@@ -219,9 +227,7 @@ class Handler(QuietHandler):
             self.close_connection = True
 
     def do_POST(self):
-        origin = self.headers.get("Origin")
-        same = origin is None or urlsplit(origin).netloc == self.headers.get("Host")
-        if not self._known_host() or not same or not (self._local() or self._keyed()):
+        if not self._known_host() or not self._same_site() or not (self._local() or self._keyed()):
             return self._deny()
         try:
             n = int(self.headers.get("Content-Length", 0))

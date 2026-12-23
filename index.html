@@ -2733,7 +2733,7 @@ function _consoleApp(remote){
   function got(d){last=Date.now();document.body.classList.remove('lost');
     if(d.type==='deck'){Object.assign(D,d);document.title='Presenter · '+d.title;strip();fresh=false;S=S||null;}
     else if(d.type==='state'){if(!D.slides.length)return;const p=S;S=d;draw(p);}}
-  if(remote){let es=null;const open=()=>{if(es)es.close();es=new EventSource('/_sd/events?as=phone');es.onmessage=e=>{const d=JSON.parse(e.data);d.type==='gone'?lose():got(d);};};open();
+  if(remote){let es=null;const open=()=>{if(es)es.close();es=new EventSource('/_sd/events?as=phone');es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='gone')lose();else if(d.type==='alive'){last=Date.now();document.body.classList.remove('lost');}else got(d);};};open();
     // A locked phone drops the connection; pick it up the moment the screen is back instead of waiting for a retry.
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){open();awake();}});
     const awake=()=>{try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{});}catch(e){}};addEventListener('click',awake,{once:true});}

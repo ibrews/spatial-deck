@@ -87,6 +87,13 @@ test('with the laptop gone the phone says so, drops presses, and picks up again 
   await d.context.close(); await p.context.close();
 });
 
+test('a deck whose timers are slowed behind another window still counts as there', opts, async () => {
+  const d = await deck(), p = await phone(); await until(p.page, () => document.getElementById('strip').children.length > 3);
+  await d.page.evaluate(() => { for (let i = 1; i < 9999; i++) clearInterval(i); });  // the harshest form of background throttling
+  await p.page.waitForTimeout(9000); assert.equal(await p.page.evaluate(() => document.body.classList.contains('lost')), false);
+  await p.page.tap('#next'); await until(d.page, () => current === 2); await d.context.close(); await p.context.close();
+});
+
 test('a second deck tab takes over and the first steps back', opts, async () => {
   const a = await deck(), b = await deck(), p = await phone(); await until(p.page, () => document.getElementById('strip').children.length > 3);
   const was = await at(a.page); await p.page.tap('#next'); await until(b.page, () => current === 2); assert.equal(await at(a.page), was);
@@ -106,6 +113,7 @@ test('nobody gets in without the key, and private files are never served', opts,
   // Another website open in a browser on this computer.
   const post = (h) => get(deckUrl + '_sd/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, body: '{"cmd":"next"}' });
   assert.equal((await post({ Origin: 'https://evil.example' })).status, 403);
+  assert.equal((await get(deckUrl + '_sd/events?as=deck', { headers: { Origin: 'https://evil.example' } })).status, 403);
   assert.equal((await get(deckUrl + '_sd/cmd', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{"cmd":"next"}' })).status, 400);
 });
 
