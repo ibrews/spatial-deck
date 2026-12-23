@@ -28,7 +28,7 @@ class PresentServer(unittest.TestCase):
                            "notes-config.json": "SECRET", "../outside.txt": "OUTSIDE"}.items():
             p = self.deck / name
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(text)
+            p.write_text(text, encoding="utf-8")
         self.httpd, cfg, _ = present.make_server(self.deck / "index.html", 0, LAN, "K")
         self.port = self.httpd.server_port
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()

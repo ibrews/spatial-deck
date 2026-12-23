@@ -155,7 +155,7 @@ def run(cmd: list[str], dry_run: bool = False) -> subprocess.CompletedProcess:
     if dry_run:
         print("DRY:", " ".join(cmd))
         return subprocess.CompletedProcess(cmd, 0, "", "")
-    return subprocess.run(cmd, check=True, capture_output=True, text=True)
+    return subprocess.run(cmd, check=True, capture_output=True, text=True, encoding="utf-8")
 
 
 def ffprobe_streams(path: Path) -> dict:

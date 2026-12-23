@@ -14,7 +14,7 @@ let browser, proc, deckUrl, phoneUrl, root;
 
 async function start(port = 0) {
   proc = spawn('python3', ['-u', path.join(ROOT, 'tools/present.py'), '--port', String(port), '--ip', lan, '--no-open'], { stdio: ['ignore', 'pipe', 'inherit'] });
-  let out = ''; await new Promise((ok, no) => { proc.stdout.on('data', (c) => { out += c; if (/stops\.\n/.test(out)) ok(); }); proc.on('exit', (c) => no(new Error('present.py exited ' + c + ' ' + out))); });
+  let out = ''; await new Promise((ok, no) => { proc.stdout.on('data', (c) => { out += c; if (/stops\.\r?\n/.test(out)) ok(); }); proc.on('exit', (c) => no(new Error('present.py exited ' + c + ' ' + out))); });
   deckUrl = /deck\s+(\S+)/.exec(out)[1]; phoneUrl = /phone\s+(\S+)/.exec(out)[1]; root = new URL(phoneUrl).origin;
 }
 before(async () => { if (!lan) return; browser = await launch(); await start(); });

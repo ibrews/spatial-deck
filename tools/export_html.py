@@ -243,7 +243,7 @@ def main() -> int:
             base = source_dir.as_uri().rstrip("/") + "/"
     out = render(sections, args.title, base)
     if args.out:
-        args.out.write_text(out)
+        args.out.write_text(out, encoding="utf-8")
         print(f"[done] Wrote {args.out}", file=sys.stderr)
     else:
         sys.stdout.write(out)

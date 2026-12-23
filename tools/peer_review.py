@@ -137,7 +137,7 @@ def merge_vote(reviews: list[list[dict]]) -> dict:
 def load(path: Path) -> list[dict]:
     if path.suffix == ".html":
         return extract_sections(path)
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     if isinstance(data, list):
         return data
     if isinstance(data, dict) and "cases" in data:
