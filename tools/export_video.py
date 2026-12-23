@@ -141,6 +141,9 @@ def main():
     node_modules = ensure_playwright()
 
     url = args.url or Path(args.html).resolve().as_uri()
+    # One press = one beat: without this, a press during an entry animation completes it instead of advancing.
+    base, frag = (url.split("#", 1) + [""])[:2]
+    url = base + ("&" if "?" in base else "?") + "beats=skip" + ("#" + frag if frag else "")
     with tempfile.TemporaryDirectory(prefix="sd-video-") as tmp:
         runner = Path(tmp) / "runner.mjs"
         runner.write_text(RUNNER)

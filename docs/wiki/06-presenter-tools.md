@@ -10,6 +10,26 @@ Press `H` to hide all UI chrome for a clean audience-facing view. Press `H` agai
 
 ---
 
+## Stage Safety
+
+What the deck does so a live talk survives the usual accidents:
+
+| Accident | What happens |
+|---|---|
+| One click too many on the last slide | The slide stays. (`?loop` wraps, for a kiosk.) |
+| Two fast clicks during an animation on a slide module | The first press finishes the animation, the next one advances, so a beat is never skipped. |
+| One click too many inside a multi-step slide | `←` undoes the last step. Hand-written `slideSteps` need a `reset()` for this; without one `←` goes to the previous slide as before. |
+| Clicker's blank button (`B` or `.`) | Black screen, videos on the slide pause. The next press only restores the slide. `W` or `,` is white. |
+| Clicker's play button (`F5`) | Ignored while the talk clock runs. `Cmd/Ctrl+R` still reloads. |
+| Page reload | Same slide, same step, clock still running. |
+| Browser crash or closed tab | The next open offers "Resume at slide 12 · 23:10" for 20 seconds. Nothing happens unless you click it; starting to present dismisses it. Offered for 30 minutes after the talk's last sign of life. |
+| Laptop dims mid-talk | The deck holds a screen wake lock while the clock runs (needs `https://`, `localhost` or `file://`). |
+| Mouse cursor parked on the slide | Hidden after 2.5 seconds without movement. |
+
+The clock starts on your first real advance from the cover, not when a deep link opens the deck on slide 12.
+
+---
+
 ## Presenter Popup (`N`)
 
 Press `N` to open a second browser window synchronized to your main deck. Shows:

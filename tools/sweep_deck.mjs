@@ -90,6 +90,8 @@ if (![W,H].every(n => Number.isSafeInteger(n) && n > 0) || /[/\\\x00]/.test(tag)
 }
 const target = new URL(url);
 target.searchParams.set('view', '');
+// The walk counts one press = one beat and needs the last slide to give way, so: no beat completion, wrap at the end.
+target.searchParams.set('beats', 'skip'); target.searchParams.set('loop', '');
 if (STEPS && !LIVE) target.searchParams.set('reduced', '');
 const { chromium, exe: CHROME_EXE } = await loadChromium();
 const frames = path.join(outDir, 'f-' + tag);

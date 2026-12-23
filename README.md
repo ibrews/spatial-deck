@@ -97,6 +97,7 @@ Draft dumb, make it amazing, ship it back out — every leg is tooled:
 10. **Run `bash tools/tests/test_steps.sh`**: it builds a fixture deck from the template and runs `node tools/sweep_deck.mjs --steps` twice. The good deck passes; the broken deck fails on exactly its three planted defects (a dead click, an iframe that reports the wrong step count, a module that sneaks in its own substeps). Open the contact sheets it prints: every substep is a captioned tile.
 11. **Delete the `TAKEAWAYS` const near the top of `index.html` and run `python3 tools/lint_deck.py`**: the takeaways slide disappears from the deck and the lint report warns that the close never restates what to remember. Restore it (`git checkout index.html`) and the warning goes away.
 12. **Run `python3 tools/slide.py list .`** to see the slide-module library (`core/lane`, `core/timeline`, `core/venn`, …) with step counts and durations, then open `slides/core/venn/venn.html` directly: it plays on its own, `?static` shows the final frame and `?t=5` the frame at 5 s. See [Slide modules](#-slide-modules).
+13. **Press `End`, then `→` a few more times**: the closing slide stays up. Then press `B`: black screen, and the next click brings the slide back without advancing.
 
 ---
 
@@ -215,10 +216,12 @@ Set `layout:` on a case study entry:
 | Key | Action |
 |-----|--------|
 | `→` `Space` `PageDown` | Next slide |
-| `←` `PageUp` | Previous slide |
+| `←` `PageUp` | Undo the last step, then previous slide |
 | `Home` | First slide |
 | `End` | Last slide |
 | `H` | Toggle UI chrome (presentation mode) |
+| `B` or `.` / `W` or `,` | Black / white screen (what a clicker's blank button sends); the next press only brings the slide back |
+| `F` | Fullscreen |
 | `G` | Toggle layout grid (in move mode) |
 | `Cmd/Ctrl + F` or `/` | Search all slide text |
 | `N` | Open presenter popup (speaker notes) |
@@ -241,6 +244,8 @@ Set `layout:` on a case study entry:
 | `yoursite.com/?print` | Print mode — all slides as static 16:9 pages (File → Print works; `tools/export_pdf.py` drives it headlessly) |
 | `yoursite.com/?shot=5` | Shot mode — slide 5 alone, full-viewport, chrome hidden (per-slide screenshot capture) |
 | `yoursite.com/?fit=stage` | Force the scaled 16:9 stage on, even at a size that would otherwise render unscaled |
+| `yoursite.com/?loop` | Kiosk: wrap from the last slide to the first (a talk holds on its last slide) |
+| `yoursite.com/?beats=skip` | A press during an entry animation advances at once instead of finishing the animation first |
 | `yoursite.com/?fit=off` | Force the scaled 16:9 stage off — the original free-flow layout, even on a small screen |
 
 ### Mobile Support

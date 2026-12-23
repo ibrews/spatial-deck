@@ -28,7 +28,7 @@ function navigation() {
       return elements.get(id);
     }, addEventListener:(type, fn)=>listeners.set(type,fn)},
     addEventListener:(type,fn)=>listeners.set(type,fn), _killAllSfx() {}, _sdCfg:{transition:'slide'},
-    buildGrid() {}, playWhoosh() {}, setTimeout(fn) { timers.set(++serial,fn); return serial; },
+    SD:{completeCurrent:()=>false,replay:()=>true}, buildGrid() {}, playWhoosh() {}, setTimeout(fn) { timers.set(++serial,fn); return serial; },
     clearTimeout(id) { timers.delete(id); }
   });
   context.window = context;
@@ -61,11 +61,33 @@ test('zero-padded and invalid hashes, same-slide reveal and direction when wrapp
   assert.equal(n.run('current'),3);
   n.context.location.hash='#00'; n.run('goToFromHash()');
   assert.equal(n.run('current'),0);
+  n.context._loopDeck=true;  // ?loop: wrapping is opt-in
   n.run('goPrev()');
   assert.equal(n.run('direction'),-1);
   n.run('goNext()');
   assert.equal(n.run('direction'),1);
   assert.deepEqual(n.hashes,['#3','#0','#4','#0']);
+});
+
+test('the deck holds at both ends; hidden slides do not count as the end', () => {
+  const n = navigation();
+  n.slides[0].dataset.hidden='1'; n.slides[4].dataset.hidden='1';
+  n.run('goPrev()'); assert.equal(n.run('current'),1);
+  n.run('goTo(3)'); n.key('ArrowRight'); n.key('PageDown');
+  assert.equal(n.run('current'),3);
+  n.run('goTo(1)'); n.key('End');
+  assert.equal(n.run('current'),3);
+});
+
+test('back undoes the last step before it leaves the slide', () => {
+  const n = navigation(), log=[];
+  n.steps.set(n.slides[2],{current:0,reset:()=>log.push('reset'),steps:[()=>log.push('a'),()=>log.push('b')]});
+  n.run('goTo(2)'); log.length=0;
+  n.key('ArrowRight'); n.key('ArrowRight'); n.key('ArrowLeft');
+  assert.deepEqual(log,['a','b','reset','a']);
+  assert.equal(n.run('current'),2);
+  n.key('ArrowLeft'); n.key('ArrowLeft');
+  assert.equal(n.run('current'),1);
 });
 
 test('rapid navigation cancels superseded animation cleanup', () => {

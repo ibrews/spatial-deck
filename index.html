@@ -300,7 +300,7 @@ body[data-bg-style]:not([data-bg-style="none"]) .cfg-panel{background:rgba(8,10,
 body.presentation-mode #counter,body.presentation-mode #brand,body.presentation-mode #step-indicator,body.presentation-mode .nav-arrows,body.presentation-mode .nav-autoplay,body.presentation-mode #mobile-ui-toggle{opacity:.15}
 #mobile-ui-toggle{display:none;position:fixed;top:12px;right:12px;z-index:1001;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:rgba(255,255,255,.5);font-size:16px;cursor:pointer;backdrop-filter:blur(6px);align-items:center;justify-content:center}
 @media(max-width:900px),(pointer:coarse){#mobile-ui-toggle{display:flex}}
-body.presentation-mode #slide-grid,body.presentation-mode #slide-grid-zone,body.presentation-mode #anno-toggle,body.presentation-mode #move-toggle,body.presentation-mode #anno-panel,body.presentation-mode #move-hud,body.presentation-mode #anno-prompt,body.presentation-mode #search-overlay,body.presentation-mode #anim-scrub-bar{display:none!important}
+body.presentation-mode #slide-grid,body.presentation-mode #slide-grid-zone,body.presentation-mode #anno-toggle,body.presentation-mode #move-toggle,body.presentation-mode #anno-panel,body.presentation-mode #move-hud,body.presentation-mode #anno-prompt,body.presentation-mode #anim-scrub-bar{display:none!important}
 #anno-toggle,#move-toggle{position:fixed;top:24px;z-index:1000;border:1px solid rgba(0,212,255,.4);color:var(--teal);font-family:var(--font);font-size:.66rem;font-weight:600;letter-spacing:.15em;text-transform:uppercase;padding:8px 14px;border-radius:6px;cursor:pointer;backdrop-filter:blur(8px);transition:all .2s;background:rgba(0,212,255,.1)}
 #anno-toggle{left:24px}
 #move-toggle{left:148px;border-color:rgba(245,158,11,.4);color:var(--amber);background:rgba(245,158,11,.1)}
@@ -352,6 +352,12 @@ body.split-view #notes-drawer{transform:none!important;pointer-events:all;max-he
 body.split-view #brand{bottom:calc(calc(42*var(--vh)) + 6px)!important}
 body.split-view .nav-arrows{bottom:calc(calc(42*var(--vh)) + 4px)!important}
 /* === ?present MODE — single-window presenter (resizable slide + script ribbon) === */
+/* ── Stage safety: blackout curtain, resume pill, idle cursor ── */
+#sd-blank{position:fixed;inset:0;z-index:20000;display:none}
+#sd-blank.black{display:block;background:#000;cursor:none}#sd-blank.white{display:block;background:#fff;cursor:none}
+#sd-resume{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:9500;display:flex;align-items:stretch;border:1px solid rgba(255,255,255,.22);border-radius:8px;overflow:hidden;background:rgba(10,12,24,.94);font-family:var(--font);box-shadow:0 8px 28px rgba(0,0,0,.45)}
+#sd-resume button{border:0;background:none;color:#f0f4ff;font:600 .82rem var(--font);padding:11px 16px;cursor:pointer}#sd-resume button:hover,#sd-resume button:focus-visible{background:rgba(255,255,255,.1)}#sd-resume .no{border-left:1px solid rgba(255,255,255,.16);color:rgba(240,244,255,.6)}
+body.cursor-idle,body.cursor-idle *{cursor:none!important}
 body.present-mode{--ribbon-vh:10;--present-scale:calc(1 - var(--ribbon-vh) * 0.01)}
 body.present-mode #deck{bottom:0}
 body.present-mode #deck>.slide{transform:scale(var(--present-scale));transform-origin:top center}
@@ -1620,7 +1626,7 @@ const _activeAudioCtxs=new Set();
 {const _OAC=window.AudioContext||window.webkitAudioContext;const _PAC=function(...a){const c=new _OAC(...a);_activeAudioCtxs.add(c);const oc=c.close.bind(c);c.close=function(){_activeAudioCtxs.delete(c);return oc();};return c;};_PAC.prototype=_OAC.prototype;window.AudioContext=_PAC;if(window.webkitAudioContext)window.webkitAudioContext=_PAC;}
 window._killAllSfx=function(){_activeAudioCtxs.forEach(c=>{try{c.close();}catch(e){}});_activeAudioCtxs.clear();_sfxCtx=null;(window._sfxKillHooks||[]).forEach(fn=>{try{fn();}catch(e){}});};window._sfxKillHooks=[];
 let _sfxCtx=null;
-function sfxCtx(){if(!_sfxCtx)_sfxCtx=new(window.AudioContext||window.webkitAudioContext)();if(_sfxCtx.state==='suspended')_sfxCtx.resume();return _sfxCtx;}
+function sfxCtx(){if(!_sfxCtx)_sfxCtx=new(window.AudioContext||window.webkitAudioContext)();if(_sfxCtx.state==='suspended')_sfxCtx.resume().catch(()=>{});return _sfxCtx;}
 function playWhoosh(){try{const c=sfxCtx(),t=c.currentTime;const bufLen=c.sampleRate*0.25;const buf=c.createBuffer(1,bufLen,c.sampleRate);const d=buf.getChannelData(0);for(let i=0;i<bufLen;i++)d[i]=Math.random()*2-1;const s=c.createBufferSource();s.buffer=buf;const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=900;bp.Q.value=0.6;const g=c.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.08,t+0.04);g.gain.exponentialRampToValueAtTime(0.001,t+0.22);s.connect(bp);bp.connect(g);g.connect(c.destination);s.start(t);s.stop(t+0.25);}catch(e){}}
 function playBing(){try{const c=sfxCtx(),t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.setValueAtTime(72,t);o.frequency.exponentialRampToValueAtTime(38,t+.18);o.connect(g);g.connect(c.destination);g.gain.setValueAtTime(.007,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.start(t);o.stop(t+.23);}catch(e){}}
 
@@ -1708,10 +1714,11 @@ function playBing(){try{const c=sfxCtx(),t=c.currentTime,o=c.createOscillator(),
     raf(fn){const g=gen;requestAnimationFrame(t=>{if(g===gen)fn(t);});},
     // fn(secondsSinceStart) every frame until it returns false or the clock stops; the basis for seekable live playback
     loop(fn){const g=gen;let t0=null;const tick=t=>{if(g!==gen)return;if(t0===null)t0=t;if(fn((t-t0)/1000)!==false)requestAnimationFrame(tick);};requestAnimationFrame(tick);},
+    pending(){return ts.size;},
     stop(){ts.forEach(clearTimeout);ts.clear();iv.forEach(clearInterval);iv.clear();gen++;}};}
   let _audio=null;
   // The deck's _killAllSfx() closes every AudioContext on slide change; hand out a fresh one after that.
-  function audio(){if(INSTANT)return null;try{if(!_audio||_audio.state==='closed')_audio=new(window.AudioContext||window.webkitAudioContext)();if(_audio.state==='suspended')_audio.resume();return _audio;}catch(e){return null;}}
+  function audio(){if(INSTANT)return null;try{if(!_audio||_audio.state==='closed')_audio=new(window.AudioContext||window.webkitAudioContext)();if(_audio.state==='suspended')_audio.resume().catch(()=>{});return _audio;}catch(e){return null;}}
   function call(r,fn,...a){const f=r.inst&&r.inst[fn];if(typeof f!=='function')return;try{return f.apply(r.inst,a);}catch(e){console.error('SD: '+r.id+'.'+fn+'() threw',e);}}
   function resolveSteps(def,c,props){const n=c.steps!=null?c.steps:(typeof def.steps==='function'?def.steps(props):def.steps);return Math.max(0,Math.floor(+n||0));}
   const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1731,9 +1738,19 @@ function playBing(){try{const c=sfxCtx(),t=c.currentTime,o=c.createOscillator(),
     const r={id,def,c,props,ctx,steps,inst:{},on:false,cur:0,frozen:false};recs.set(s,r);
     try{r.inst=def.frame?frameInstance(r):(def.render(s,props,ctx)||{});}catch(e){fail(s,`Module <code>${esc(id)}</code> failed to render: ${esc(e&&e.message||e)}`);r.inst={};}
     if(steps>0)slideSteps.set(s,{current:0,sdModule:id,reset(){},
-      steps:Array.from({length:steps},(_,i)=>()=>{if(r.frozen)return;if(!r.on)sync();r.cur=i+1;call(r,'step',i+1);})});
+      steps:Array.from({length:steps},(_,i)=>()=>{if(r.frozen)return;if(!r.on)sync();r.cur=i+1;r.snapped=false;call(r,'step',i+1);})});
   };
-  function enter(r){if(r.on||r.frozen)return;r.on=true;r.cur=0;r.ctx.clock.stop();call(r,'enter');}
+  function enter(r){if(r.on||r.frozen)return;r.on=true;r.cur=0;r.snapped=false;r.t0=performance.now();r.ctx.clock.stop();call(r,'enter');}
+  // Put an active module on step n as if every beat up to it had already played out: an instant enter, then n instant steps.
+  function replay(r,n){r.ctx.clock.stop();const i0=r.ctx.instant;r.ctx.instant=true;call(r,'leave');call(r,'enter');for(let i=1;i<=n;i++)call(r,'step',i);r.ctx.instant=i0;r.cur=n;r.snapped=true;}
+  SD.replay=function(sl,n){sync();const r=recs.get(sl);if(!r||!r.on||r.frozen)return false;replay(r,Math.max(0,Math.min(r.steps,n|0)));return true;};
+  // A forward press while a beat is still moving finishes that beat (same slide, same step); the next press moves on.
+  // Moving = the module still has timeouts queued, or its declared entry motion is not over. An idle loop never counts,
+  // and a beat is completed at most once, so a press can never be swallowed twice. Opt out: `complete:false` on the
+  // module, or ?beats=skip. Modules only: hand-written slideSteps have no end state the deck could jump to.
+  SD.beatPlaying=function(sl){const r=recs.get(sl);if(!r||!r.on||r.frozen||r.snapped||r.ctx.instant||r.def.complete===false)return false;
+    return r.ctx.clock.pending()>0||(r.cur===0&&performance.now()-r.t0<(+(sl.dataset.sdDuration||0))*1000);};
+  SD.completeCurrent=function(sl){if(!SD.beatPlaying(sl))return false;window._killAllSfx();return SD.replay(sl,recs.get(sl).cur);};
   function leave(r){if(!r.on)return;r.on=false;r.ctx.clock.stop();call(r,'leave');}
   // Final frame with every step applied: staticFrame() if the module has one, else an instant replay of every beat.
   function freeze(r){r.frozen=true;r.ctx.clock.stop();if(typeof r.inst.staticFrame==='function')call(r,'staticFrame');else{const i0=r.ctx.instant;r.ctx.instant=true;call(r,'enter');for(let i=1;i<=r.steps;i++)call(r,'step',i);r.ctx.instant=i0;}r.ctx.clock.stop();}
@@ -1784,7 +1801,7 @@ function playBing(){try{const c=sfxCtx(),t=c.currentTime,o=c.createOscillator(),
       f.setAttribute('frameborder','0');f.setAttribute('scrolling','no');f.setAttribute('allow','autoplay');f.src=src;
       s.querySelector('.sd-frame-stage').appendChild(f);};
     if(!poster){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go,{once:true});else go();}
-    const post=m=>{if(!ready||!f||!f.contentWindow)return;f.contentWindow.postMessage(Object.assign({sd:MSG,v:1,instant:r.ctx.instant},m),'*');};
+    const post=m=>{if(!ready||!f||!f.contentWindow)return;f.contentWindow.postMessage(Object.assign({sd:MSG,v:1,instant:r.ctx.instant,live:!INSTANT},m),'*');};
     const sync=()=>{if(r.frozen){post({type:'static'});return;}if(r.on){post({type:'enter'});for(let i=1;i<=r.cur;i++)post({type:'step',n:i,instant:true});}else post({type:'leave'});};
     r.frameReady=d=>{ready=true;s.dataset.sdFrameSteps=d.steps|0;if(d.duration)s.dataset.sdDuration=d.duration;
       if((d.steps|0)!==r.steps)console.warn(`SD: ${r.id} frame reports ${d.steps|0} step(s) but the deck asks for ${r.steps}`);sync();};
@@ -2077,16 +2094,29 @@ function setTransition(slide,name){
   if(name)transitionTimers.set(slide,setTimeout(()=>{slide.style.animation='';transitionTimers.delete(slide);},450));
 }
 function goTo(n,fwd){if(!Number.isInteger(n)||n<0||n>=total||n===current)return;window._killAllSfx();const dir=fwd!==undefined?fwd:n>current;direction=dir?1:-1;if(window._verticalMode){const prev=allSlides[current];if(prev)prev.classList.remove('active');current=n;_primeSlideMedia(n);const next=allSlides[current];next.classList.add('active');try{next.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){next.scrollIntoView();}updateHUD();updateHash();if(typeof gridEnsureSlide==='function')gridEnsureSlide();if(window.kfOnSlideEnter)window.kfOnSlideEnter();return;}const trans=(window._sdCfg||JSON.parse(localStorage.getItem('sd-cfg')||'{}')).transition||'slide';const prev=allSlides[current];prev.classList.remove('active');if(trans==='none'){setTransition(prev,'');}else{let exitAnim;if(trans==='fade')exitAnim='fadeOut';else if(trans==='zoom')exitAnim=dir?'zoomOutFwd':'zoomOutBwd';else exitAnim=dir?'slideOutFwd':'slideOutBwd';setTransition(prev,exitAnim);}current=n;_primeSlideMedia(n);const next=allSlides[current];next.classList.add('active');if(trans==='none'){setTransition(next,'');}else{let enterAnim;if(trans==='fade')enterAnim='fadeIn';else if(trans==='zoom')enterAnim=dir?'zoomInFwd':'zoomInBwd';else enterAnim=dir?'slideInFwd':'slideInBwd';setTransition(next,enterAnim);}updateHUD();updateHash();playWhoosh();if(typeof gridEnsureSlide==='function')gridEnsureSlide();if(window.kfOnSlideEnter)window.kfOnSlideEnter();}
-function goNext(){goTo(nextVisible(current,1),true);}
-function goPrev(){goTo(nextVisible(current,-1),false);}
-function advanceStep(){const ss=slideSteps.get(allSlides[current]);if(ss&&ss.current<ss.steps.length){ss.steps[ss.current]();ss.current++;updateStepIndicator();return true;}return false;}
+// The deck holds at both ends: one click too many after the last slide must not throw the cover back on the screen.
+// ?loop (kiosk) wraps, and so does autoplay.
+function _hold(d){window._sdHeld=d;if(typeof annoToast==='function'&&!document.body.classList.contains('presentation-mode'))annoToast(d>0?'Last slide':'First slide');if(typeof stageChanged==='function')stageChanged();}
+function goNext(){const n=nextVisible(current,1);if(n<=current&&!window._loopDeck)return _hold(1);goTo(n,true);}
+function goPrev(){const n=nextVisible(current,-1);if(n>=current&&!window._loopDeck)return _hold(-1);goTo(n,false);}
+function advanceStep(){const ss=slideSteps.get(allSlides[current]);if(ss&&ss.current<ss.steps.length){ss.steps[ss.current]();ss.current++;updateStepIndicator();if(typeof stageChanged==='function')stageChanged();return true;}return false;}
+// Put the active slide on step k without replaying its motion (resume after a reload, step back). A module can always do
+// it; hand-written steps need a reset() to go backward.
+function showStep(k){const sl=allSlides[current],ss=slideSteps.get(sl);if(!ss)return false;k=Math.max(0,Math.min(ss.steps.length,k|0));
+  if(ss.sdModule){if(!SD.replay(sl,k))return false;ss.current=k;}
+  else{if(k<ss.current){if(typeof ss.reset!=='function')return false;try{ss.reset();}catch(e){}ss.current=0;}while(ss.current<k){try{ss.steps[ss.current]();}catch(e){}ss.current++;}}
+  updateStepIndicator();if(typeof stageChanged==='function')stageChanged();return true;}
+// Every human "next" (key, clicker, tap, double-click, button, phone) comes through forward(), every "back" through backward().
+function forward(){if(window._arrowSubstep!==false){if(!window._skipBeats&&SD.completeCurrent(allSlides[current])){window._hidePlaying();return;}if(advanceStep())return;}goNext();}
+function backward(){const ss=slideSteps.get(allSlides[current]);if(window._arrowSubstep!==false&&ss&&ss.current>0&&showStep(ss.current-1))return;goPrev();}
+
 function updateStepIndicator(){const el=document.getElementById('step-indicator');const ss=slideSteps.get(allSlides[current]);el.textContent=(ss&&ss.current<ss.steps.length)?`Step ${ss.current+1}/${ss.steps.length}`:'';}
 function updateHUD(){document.getElementById('counter').textContent=`${String(current).padStart(2,'0')} / ${String(total-1).padStart(2,'0')}`;updateStepIndicator();buildGrid();}
 function _primeSlideMedia(n){const cur=allSlides[n];if(cur)cur.querySelectorAll('video').forEach(v=>{v.preload='auto';try{v.load();}catch(_){}});[n-1,n+1].forEach(ni=>{if(ni<0||ni>=allSlides.length)return;const ns=allSlides[ni];if(ns)ns.querySelectorAll('video').forEach(v=>{if(v.preload==='none'){v.preload='metadata';try{v.load();}catch(_){}}});});}
 function updateHash(){const hash='#'+current;if(location.hash!==hash)history.replaceState(history.state,'',hash);}
 function goToFromHash(){const raw=location.hash.slice(1);if(/^\d+$/.test(raw)&&Number(raw)<total)goTo(Number(raw));}
-document.getElementById('btn-next').addEventListener('click',()=>{if(window._arrowSubstep!==false&&advanceStep())return;goNext();});
-document.getElementById('btn-prev').addEventListener('click',goPrev);
+document.getElementById('btn-next').addEventListener('click',()=>forward());
+document.getElementById('btn-prev').addEventListener('click',()=>backward());
 // A link inside a slide opens its URL; it must not also advance the deck.
 document.addEventListener('click',e=>{if(e.target.closest('a.deck-link,a.deck-link-inline'))e.stopPropagation();},true);
 // ── Playing indicator + Autoplay ──
@@ -2107,23 +2137,22 @@ document.addEventListener('keydown',e=>{
   if(e.shiftKey&&window._activeCycler&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){
     e.preventDefault();e.key==='ArrowRight'?window._activeCycler.next():window._activeCycler.prev();return;
   }
-  if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();if(window._arrowSubstep!==false&&advanceStep())return;goNext();}
-  if(e.key==='ArrowLeft'||e.key==='PageUp'||e.key==='Backspace'){e.preventDefault();goPrev();}
+  if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();forward();}
+  if(e.key==='ArrowLeft'||e.key==='PageUp'||e.key==='Backspace'){e.preventDefault();backward();}
   if(e.key==='Home'){e.preventDefault();goTo(1);}
-  if(e.key==='End'){e.preventDefault();goTo(total-1);}
+  if(e.key==='End'){e.preventDefault();const n=nextVisible(0,-1);if(n>0)goTo(n);}
   if((e.key==='h'||e.key==='H')&&!e.target.closest('input,textarea,[contenteditable]')){e.preventDefault();document.body.classList.toggle('presentation-mode');_mobileBtn();}
   if(e.key==='/'){e.preventDefault();openSearch();}
 });
 let touchX=0,touchY=0,touchT=0,lastTapT=0,wasPinch=false;
 document.addEventListener('touchstart',e=>{if(document.body.classList.contains('notes-mode'))return;if(e.touches.length>1){wasPinch=true;return;}touchX=e.touches[0].clientX;touchY=e.touches[0].clientY;touchT=Date.now();},{passive:true});
-document.addEventListener('touchend',e=>{if(document.body.classList.contains('notes-mode'))return;if(e.target.closest&&e.target.closest('a,button,input,textarea,select,label,[contenteditable]'))return;if(wasPinch){if(e.touches.length===0)wasPinch=false;return;}const dx=e.changedTouches[0].clientX-touchX;const dy=e.changedTouches[0].clientY-touchY;const dt=Date.now()-touchT;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)){lastTapT=0;dx<0?(window._arrowSubstep!==false&&advanceStep()?0:goNext()):goPrev();}else if(Math.abs(dx)<15&&Math.abs(dy)<15&&dt<300){if(window._arrowSubstep!==false&&advanceStep())return;goNext();}},{passive:true});
+document.addEventListener('touchend',e=>{if(document.body.classList.contains('notes-mode'))return;if(e.target.closest&&e.target.closest('a,button,input,textarea,select,label,[contenteditable]'))return;if(wasPinch){if(e.touches.length===0)wasPinch=false;return;}const dx=e.changedTouches[0].clientX-touchX;const dy=e.changedTouches[0].clientY-touchY;const dt=Date.now()-touchT;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)){lastTapT=0;dx<0?forward():backward();}else if(Math.abs(dx)<15&&Math.abs(dy)<15&&dt<300)forward();},{passive:true});
 // Double-click (desktop): advance substep or next event — same as arrow/tap
 document.addEventListener('dblclick',e=>{
   if(window._moveMode)return;
   if(document.body.classList.contains('notes-mode'))return;
   if(e.target.closest('#btn-prev,#btn-next,#move-hud,#anno-panel,#anim-scrub-bar,#slide-grid,#slide-grid-zone,#move-toggle,#anno-toggle,#mobile-ui-toggle'))return;
-  if(window._arrowSubstep!==false&&advanceStep())return;
-  goNext();
+  forward();
 });
 addEventListener('hashchange',goToFromHash);
 // Vertical Scroll Mode — IntersectionObserver tracks the most-visible slide while user scrolls
@@ -2137,6 +2166,7 @@ addEventListener('hashchange',goToFromHash);
 })();
 const _params=new URLSearchParams(location.search);
 const _paramMode=_params.has('edit')?'edit':_params.has('view')?'view':null;
+window._loopDeck=_params.has('loop');window._skipBeats=_params.get('beats')==='skip';
 const _wantLandscape=_params.has('landscape');
 const _isMobile=window.matchMedia('(max-width:900px),(pointer:coarse)').matches;
 const _startInPres=_paramMode==='edit'?false:true;
@@ -2525,7 +2555,7 @@ document.getElementById('pn-pace-icon').textContent=d.paceIcon;
 }
 
 function sendNotesUpdate(){
-  const nextIdx=nextVisible(current,1);
+  let nextIdx=nextVisible(current,1);if(nextIdx<current&&!window._loopDeck)nextIdx=current;  // the deck holds on the last slide
   const data={type:'notes-update',slideNum:current,total:total-1,title:getSlideTitle(current),notes:getSlideNotes(current),nextTitle:nextIdx!==current?getSlideTitle(nextIdx):''};
   _notesCh.postMessage(data);
   // Also update local popup if open
@@ -2596,10 +2626,17 @@ function startTalkTimer(){
   if(_talkStartTime)return;
   _talkStartTime=Date.now();
   _timerInterval=setInterval(updateTimers,1000);
+  if(typeof stageChanged==='function')stageChanged();
 }
+// One talk clock for the deck, the presenter window and ?notes. _talkPausedAt holds the moment it was paused.
+let _talkPausedAt=null;
+function talkElapsed(){return _talkStartTime?((_talkPausedAt||Date.now())-_talkStartTime)/1000:0;}
+function talkPause(){if(!_talkStartTime||_talkPausedAt)return;_talkPausedAt=Date.now();clearInterval(_timerInterval);_timerInterval=null;updateTimers();stageChanged();}
+function talkResume(){if(!_talkStartTime){startTalkTimer();updateTimers();return;}if(!_talkPausedAt)return;_talkStartTime+=Date.now()-_talkPausedAt;_talkPausedAt=null;_timerInterval=setInterval(updateTimers,1000);updateTimers();stageChanged();}
+function talkReset(){_talkStartTime=null;_talkPausedAt=null;clearInterval(_timerInterval);_timerInterval=null;_lastVibMinute=-1;_lastVibTenSec=-1;_firstAdvance=false;if(typeof stageChanged==='function')stageChanged();}
 function updateTimers(){
   if(!_talkStartTime)return;
-  const elapsedSec=Math.floor((Date.now()-_talkStartTime)/1000);
+  const elapsedSec=Math.floor(talkElapsed());
   const totalEst=calcTotalDuration();
   const remainSec=Math.max(0,totalEst-elapsedSec);
   const elapsed=fmtTime(elapsedSec);
@@ -2737,11 +2774,12 @@ document.getElementById('cfg-export')?.addEventListener('click',openExportModal)
 const _origUpdateHUD=updateHUD;
 updateHUD=function(){
   _origUpdateHUD();
-  // Start timer on first real advance
-  if(!_firstAdvance&&current>1){
+  // Start timer on the first real advance: not when a deep link or a reload opens the deck on slide 12
+  if(!_firstAdvance&&current>1&&window._sdBooted){
     _firstAdvance=true;
     startTalkTimer();
   }
+  stageChanged();
   // Update notes
   sendNotesUpdate();
   if(_notesDrawerOpen)updateNotesDrawer();
@@ -3135,8 +3173,7 @@ function _renderTopbar(){
   document.getElementById('na-slide-num').textContent=String(num).padStart(2,'0')+'/'+String(visible.length).padStart(2,'0');
   // Next preview — find next visible non-settings slide
   let nextIdx=idx;
-  for(let i=1;i<=total;i++){
-    const cand=(idx+i)%total;
+  for(let cand=idx+1;cand<total;cand++){
     const sl=allSlides[cand];
     if(sl.dataset.hidden==='1'||sl.dataset.type==='settings')continue;
     nextIdx=cand;break;
@@ -3153,7 +3190,7 @@ function _renderTopbar(){
   _updateSlidePreview();
 }
 function _updatePacingDisplay(){
-  const elapsedSec=_talkStartTime?Math.floor((Date.now()-_talkStartTime)/1000):0;
+  const elapsedSec=Math.floor(talkElapsed());
   document.getElementById('na-elapsed').textContent=_fmtMS(elapsedSec);
   const targetISO=_notesMeta.target_finish||_notesView.target;
   const tLine=document.getElementById('na-target-line');
@@ -3207,11 +3244,9 @@ function _updateNavBarVisibility(){
 function naAdvance(dir){
   if(_notesView.editing||_notesView.docOpen)return;
   const total=allSlides.length;
-  let n=current;
-  for(let i=0;i<total;i++){
-    n=(n+dir+total)%total;
-    if(allSlides[n].dataset.hidden!=='1'&&allSlides[n].dataset.type!=='settings')break;
-  }
+  let n=current+dir;
+  while(n>=0&&n<total&&(allSlides[n].dataset.hidden==='1'||allSlides[n].dataset.type==='settings'))n+=dir;
+  if(n<0||n>=total){naToast(dir>0?'Last slide':'First slide');return;}
   goTo(n);
   if(_notesView.locked){_pushClickerState();}
 }
@@ -3231,15 +3266,15 @@ function naStartPause(){
     startTalkTimer();_notesView.timerRunning=true;btn.textContent='⏸';btn.classList.add('active');_requestWakeLock();
   }else if(_notesView.timerRunning){
     // pause: snapshot elapsed, stop interval
-    _notesView._pausedAt=Date.now();_notesView.timerRunning=false;clearInterval(_timerInterval);_timerInterval=null;btn.textContent='▶';btn.classList.remove('active');
+    talkPause();_notesView.timerRunning=false;btn.textContent='▶';btn.classList.remove('active');
   }else{
     // resume: shift _talkStartTime forward by paused gap
-    const gap=Date.now()-(_notesView._pausedAt||Date.now());_talkStartTime+=gap;_notesView.timerRunning=true;_timerInterval=setInterval(updateTimers,1000);btn.textContent='⏸';btn.classList.add('active');_requestWakeLock();
+    talkResume();_notesView.timerRunning=true;btn.textContent='⏸';btn.classList.add('active');_requestWakeLock();
   }
   _updatePacingDisplay();
 }
 function naReset(){
-  _talkStartTime=null;clearInterval(_timerInterval);_timerInterval=null;_notesView.timerRunning=false;_wpmSamples=[];_adaptiveWpm=null;_notesPrevAdvance={idx:null,t:null};_lastVibMinute=-1;_lastVibTenSec=-1;
+  talkReset();_notesView.timerRunning=false;_wpmSamples=[];_adaptiveWpm=null;_notesPrevAdvance={idx:null,t:null};
   const btn=document.getElementById('na-timer-btn');btn.textContent='▶';btn.classList.remove('active');
   _updatePacingDisplay();
   document.getElementById('na-elapsed').textContent='00:00';
@@ -3636,12 +3671,89 @@ if(_notesParam){
   if(_ogGoTo){window.goTo=function(){if(activeFs)exitFs();return _ogGoTo.apply(this,arguments);};}
 })();
 
+// =====================================================================
+// FEATURE: STAGE SAFETY — blackout, resume, screen + cursor hygiene
+// What goes wrong in front of an audience: a clicker's blank button that does nothing, its "start show" button (F5)
+// reloading the page, a crash that loses the slide and the clock, a laptop that dims, a cursor parked on the slide.
+// =====================================================================
+const _quietMode=_params.has('print')||_params.has('shot')||_params.has('preview');  // renders, not a talk
+const _stageMode=!_quietMode&&!_notesParam&&_paramMode!=='edit';                    // a deck someone may be presenting
+// stageChanged(): anything the presenter should know about changed (slide, step, blackout, clock). Layers listen for
+// 'sd:stage' instead of patching goTo.
+let _stageT=0;
+function stageChanged(){if(_quietMode||_stageT)return;_stageT=setTimeout(()=>{_stageT=0;_saveLive();document.dispatchEvent(new CustomEvent('sd:stage',{detail:stageState()}));},0);}
+function stageState(){const ss=slideSteps.get(allSlides[current]);return{slide:current,step:ss?ss.current:0,steps:ss?ss.steps.length:0,blank:window._sdBlank||'',running:!!_talkStartTime&&!_talkPausedAt,paused:!!_talkPausedAt,elapsed:talkElapsed()};}
+// ── Blackout: B or . = black, W or , = white (every clicker's blank button sends one of these) ──
+let _blankVids=[];
+function setBlank(mode){mode=mode==='black'||mode==='white'?mode:'';if(mode===(window._sdBlank||''))return;
+  const was=window._sdBlank;window._sdBlank=mode;let el=document.getElementById('sd-blank');
+  if(!el){el=document.createElement('div');el.id='sd-blank';el.setAttribute('aria-hidden','true');document.body.appendChild(el);}
+  el.className=mode;
+  const sl=allSlides[current];
+  if(mode&&!was){_blankVids=[...sl.querySelectorAll('video')].filter(v=>!v.paused&&!v.ended);_blankVids.forEach(v=>v.pause());}
+  else if(!mode){_blankVids.forEach(v=>{if(v.closest('.slide.active'))v.play().catch(()=>{});});_blankVids=[];}
+  stageChanged();}
+function toggleBlank(mode){setBlank(window._sdBlank===mode?'':mode);}
+const _NAV_KEYS=['ArrowRight','ArrowLeft','PageDown','PageUp',' ','Enter','Escape','Backspace'];
+document.addEventListener('keydown',e=>{
+  if(!_stageMode||e.target.closest('input,textarea,select,[contenteditable]')||window._moveMode||document.body.classList.contains('annotate-mode'))return;
+  const plain=!e.metaKey&&!e.ctrlKey&&!e.altKey;
+  // F5 and Shift+F5 are what a clicker's play button sends. During a talk they would reload the deck on the projector;
+  // Ctrl/Cmd+R still reloads.
+  if(e.key==='F5'&&plain&&_talkStartTime&&!_talkPausedAt){e.preventDefault();e.stopImmediatePropagation();return;}
+  if(!plain)return;
+  // The first press after a blackout only brings the slide back; it never advances behind the curtain.
+  if(window._sdBlank&&_NAV_KEYS.includes(e.key)){e.preventDefault();e.stopImmediatePropagation();setBlank('');return;}
+  if(e.repeat)return;
+  if(e.key==='b'||e.key==='B'||e.key==='.'){e.preventDefault();e.stopImmediatePropagation();toggleBlank('black');}
+  else if(e.key==='w'||e.key==='W'||e.key===','){e.preventDefault();e.stopImmediatePropagation();toggleBlank('white');}
+  else if(e.key==='f'||e.key==='F'){e.preventDefault();toggleFullscreen();}
+},true);
+['touchend','click','dblclick'].forEach(t=>document.addEventListener(t,e=>{if(!window._sdBlank)return;e.preventDefault();e.stopImmediatePropagation();setBlank('');},{capture:true,passive:false}));
+function toggleFullscreen(){const d=document,el=d.documentElement;if(d.fullscreenElement){d.exitFullscreen().catch(()=>{});return;}
+  if(el.requestFullscreen)el.requestFullscreen({navigationUI:'hide'}).catch(()=>{});}
+// ── Resume: slide, step and clock survive a reload; after a crash or a closed tab the deck offers them back ──
+const _liveKey='sd-live:'+location.pathname;
+const LIVE_RELOAD_MAX=6*3600e3,LIVE_OFFER_MAX=30*60e3;
+let _lastLive='';
+function _saveLive(){if(!_stageMode||!window._sdBooted)return;
+  const st=stageState(),d={v:1,slide:st.slide,step:st.step,start:_talkStartTime,pausedAt:_talkPausedAt,ts:Date.now()};
+  const j=JSON.stringify(d);_lastLive=j;
+  try{sessionStorage.setItem(_liveKey,j);if(_talkStartTime)localStorage.setItem(_liveKey,j);else localStorage.removeItem(_liveKey);}catch(e){}}
+function _readLive(store){try{const d=JSON.parse(store.getItem(_liveKey)||'null');return d&&d.v===1&&Number.isInteger(d.slide)&&d.slide>0&&d.slide<total?d:null;}catch(e){return null;}}
+function _applyLive(d){if(d.start){clearInterval(_timerInterval);_talkStartTime=d.start;_talkPausedAt=d.pausedAt||null;_firstAdvance=true;_timerInterval=_talkPausedAt?null:setInterval(updateTimers,1000);}
+  goTo(d.slide);if(d.step)setTimeout(()=>{if(current===d.slide)showStep(d.step);},60);stageChanged();}
+function _offerResume(d){
+  const el=document.createElement('div');el.id='sd-resume';el.innerHTML=`<button type="button" class="yes">Resume at slide ${d.slide} &middot; ${fmtTime(((d.pausedAt||Date.now())-d.start)/1000)}</button><button type="button" class="no" aria-label="Dismiss">&times;</button>`;
+  document.body.appendChild(el);const close=()=>{el.remove();clearTimeout(t);document.removeEventListener('sd:stage',onNav);};
+  const onNav=()=>{if(current!==at)close();};const at=current,t=setTimeout(close,20000);document.addEventListener('sd:stage',onNav);
+  el.querySelector('.yes').addEventListener('click',e=>{e.stopPropagation();close();_applyLive(d);});
+  el.querySelector('.no').addEventListener('click',e=>{e.stopPropagation();close();try{localStorage.removeItem(_liveKey);}catch(_){}});}
+function bootResume(){
+  if(!_stageMode){window._sdBooted=true;return;}
+  let nav='';try{nav=performance.getEntriesByType('navigation')[0].type;}catch(e){}
+  const age=d=>Date.now()-d.ts,same=nav==='reload'?_readLive(sessionStorage):null,crash=_readLive(localStorage);
+  if(same&&age(same)<LIVE_RELOAD_MAX&&(current===same.slide||!location.hash))_applyLive(same);
+  else if(crash&&crash.start&&age(crash)<LIVE_OFFER_MAX&&!(current===1&&crash.slide===1)&&nav!=='reload')_offerResume(crash);
+  window._sdBooted=true;
+  setInterval(()=>{if(_talkStartTime&&!_talkPausedAt)_saveLive();},5000);
+  addEventListener('pagehide',_saveLive);  // a reload in the same instant as a press: the address already says the new slide, so the saved one must too
+}
+// ── Keep the projector awake while the clock runs; hide a resting cursor ──
+let _deckLock=null;
+async function _deckWake(){if(!_stageMode||!_talkStartTime||_talkPausedAt||_deckLock||!('wakeLock' in navigator)||document.visibilityState!=='visible')return;
+  try{_deckLock=await navigator.wakeLock.request('screen');_deckLock.addEventListener('release',()=>{_deckLock=null;});}catch(e){}}
+document.addEventListener('sd:stage',_deckWake);document.addEventListener('visibilitychange',_deckWake);
+(function(){if(!_stageMode)return;let t=null;const show=()=>{document.body.classList.remove('cursor-idle');clearTimeout(t);t=setTimeout(()=>{if(document.body.classList.contains('presentation-mode'))document.body.classList.add('cursor-idle');},2500);};
+  document.addEventListener('mousemove',show,{passive:true});document.addEventListener('mousedown',show,{passive:true});})();
+
 // Init — ?edit with no hash → land on slide 0 (settings) so user can configure first
 updateHUD();
 {
   const _hasHash=!!location.hash.replace('#','');
   const _isEdit=new URLSearchParams(location.search).has('edit');
   if(!_hasHash&&_isEdit){goTo(0);}else{goToFromHash();}
+  bootResume();
 }
 
 // =====================================================================

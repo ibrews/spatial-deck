@@ -86,6 +86,13 @@ that imports a bare specifier it does not declare, and a declared entry the host
 prints the entry to add; the deck logs a console error at load for an inline module. A library you would rather not depend on a CDN for
 is vendored: ship the file in the module's folder, list it in `assets`, and import it by relative path.
 
+**A press during a beat finishes the beat.** If a click arrives while the module still has `ctx.clock.after()` timeouts
+queued, or before the entry motion's declared `duration` is over, the deck replays the current state instantly
+(`leave()`, `enter()` and `step(1..n)` with `ctx.instant` true) and stays on the slide; the next press advances. So
+`enter()` must be safe to call again and must land on its final frame when `ctx.instant` is true, which the contract
+already asks for. `ctx.clock.every/loop/raf` never count as a running beat, and a beat is completed at most once. A
+module that should never hold a click (an endless vamp built on `after()`) sets `complete: false`.
+
 **Never register `slideSteps` yourself.** The deck builds a module's clicks from `steps`; a module that adds its own is
 exactly the "substeps came back by accident" failure, and the steps sweep fails it.
 
