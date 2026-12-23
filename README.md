@@ -554,7 +554,7 @@ python3 tools/present.py        # serves the deck here, prints the phone's addre
 
 Press `N` on the deck, click **Phone** in the presenter window, and scan the code. The phone shows your notes, the clock, your pace and what the next click does. It has a large **Next**, plus Back, Black and a slide list. Next does what it does on the laptop: it finishes a running animation, then takes the next step.
 
-It runs on your local network only. Conference Wi-Fi often keeps guests' devices apart, so the setup that works everywhere is your **phone's hotspot with the laptop joined to it**. If the connection drops, the phone says so and ignores presses instead of sending them late; the deck carries on. The address carries a random key that is new on each run, so do not show the code on the projector. Turn off your phone's auto-lock for the talk: over plain http a browser will not let the page keep the screen on.
+It runs on your local network only. Conference Wi-Fi often keeps guests' devices apart, so the setup that works everywhere is your **phone's hotspot with the laptop joined to it**. The remote itself needs no internet, but the deck still loads its fonts and Three.js from the web; with no connection at all, serve the [offline folder](#a-folder-checked): `python3 tools/present.py --html ~/Desktop/my-talk/index.html`. If the connection drops, the phone says so and ignores presses instead of sending them late; the deck carries on. The address carries a random key that is new on each run, so do not show the code on the projector. Turn off your phone's auto-lock for the talk: over plain http a browser will not let the page keep the screen on.
 
 ### Phone Speaker Companion (`?notes`)
 
