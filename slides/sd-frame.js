@@ -9,6 +9,7 @@
    (style against it) and/or an onStep(n, instant) hook. */
 (function(){
   var MSG='spatial-deck',P=new URLSearchParams(location.search),props={},inDeck=window.parent!==window;
+  if(/^#static&/.test(location.hash))P.set('static','');  // one-file export: the frame is a blob:, which takes no ?query
   var m=/[#&]sdp=([^&]*)/.exec(location.hash);
   if(m){try{props=JSON.parse(decodeURIComponent(m[1]));}catch(e){console.error('sd-frame: #sdp props are not valid JSON',e);}}
   var rm=false;try{rm=matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){}
@@ -29,7 +30,7 @@
       window.MOTION_END=cfg.duration;window.seek=seek;window.SDFrame.config=cfg;
       // A non-noir look recolors the frame with slides/look.js (written by tools/apply_look.py). document.write keeps it
       // synchronous: it runs right after the frame's build script, before anything is captured.
-      if(lookId()!=='noir'&&document.readyState==='loading')document.write('<script src="'+here+'look.js"><\/script>');
+      if(lookId()!=='noir'&&document.readyState==='loading')document.write('<script src="'+(window.SD_LOOK_SRC||here+'look.js')+'"><\/script>');
       if(rm||P.has('static'))finalFrame();
       else if(P.has('t'))seek(+P.get('t'));
       else if(inDeck)finalFrame();  // parked, so thumbnails and an un-entered slide show the finished graphic
