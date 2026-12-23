@@ -58,10 +58,23 @@ The Harvard keynote was a hit. The framework that powered it became **Spatial De
 git clone https://github.com/ibrews/spatial-deck.git
 cd spatial-deck
 
-# Open it
-open index.html
+# Open it: double-click index.html, or
+open index.html          # macOS
+start index.html         # Windows
+xdg-open index.html      # Linux
 # That's it. No npm install. No webpack. No tears.
 ```
+
+`→` and `←` move through the sample talk. Presenting with a phone and the offline folder also need [Python 3](https://www.python.org/downloads/); where a command says `python3` and Windows does not know it, use `python` or `py`.
+
+### Your first talk, start to finish
+
+1. **Get your own copy.** One repo per talk: [Fork for Your Talk](#-fork-for-your-talk-pull-template-updates). To try things out, the clone above is enough.
+2. **Write it.** Open `index.html` in a text editor. Chapters and slides are in `SECTIONS` near the top, followed by `BONUS`, `AGENDA` and `TAKEAWAYS`. The cover and the closing slide are not: search for `talk-title` and `close-title`, and change `<title>` at the top. Save, then reload the browser.
+3. **Mark a shorter version** if you may get less time: [One Deck, Several Lengths](#one-deck-several-lengths).
+4. **Rehearse.** Press `N`, give the talk, look at **Timing**: [Rehearse](#rehearse).
+5. **Pack it for a venue without internet,** and check the copy: [Offline Export](#-offline-export).
+6. **Present.** Deck on the projector, `F` for fullscreen, `N` for the presenter window on your laptop screen, your phone as the remote if you like: [Phone Remote](#phone-remote-no-internet).
 
 ---
 
@@ -88,7 +101,7 @@ Draft dumb, make it amazing, ship it back out — every leg is tooled:
 1. **Open `index.html` in any browser** — the cover slide loads instantly with no build step; press `→` or `Space` to advance through the sample presentation.
 2. **Press `M` to enter Move Mode, then drag the title on any slide** — a position like `left:45%, top:32%` auto-copies to your clipboard so you can pass exact coordinates to an AI collaborator.
 3. **Press `A` to enter Annotation Mode and click anywhere on a slide** — a note panel appears; click Export to get all annotations as copyable markdown for AI handoff.
-4. **Open slide 0 (Settings, accessible via the slide grid) and change the font family or accent color** — the entire deck re-themes live without a reload; settings persist across browser restarts.
+4. **Open `index.html?edit`, which starts on slide 0 (Settings), and change the font family or accent color** — the entire deck re-themes live without a reload; settings persist across browser restarts.
 5. **Press `N` to open the presenter window, then press `→` in it** — it drives the deck and shows the live slide, your next click, the notes, and whether you are ahead of or behind the plan.
 6. **Append `?vertical` to the URL (or toggle "Vertical Scroll Mode" in Settings)** — slides flip from step-through presentation to a long-form scrollable page; great for sharing a deck as a readable web doc. Toggle off (or remove `?vertical`) to return to presentation mode.
 7. **Run `python3 tools/export_pdf.py`** — every visible slide captured pixel-faithfully into a 16:9 PDF, rendered by the deck itself (needs Google Chrome installed), ending with a fidelity report of anything that degraded.
@@ -150,7 +163,7 @@ Case studies show an image/media area alongside the title, subtitle, and bullet 
 
 | Type | Created From | Purpose |
 |------|-------------|---------|
-| `cover` | Hardcoded | Title slide |
+| `cover` | Hardcoded (search `talk-title`) | Title slide |
 | `agenda` | `AGENDA` const + `SECTIONS` | What the talk covers (one entry per chapter), how long, how to ask questions, and why it's worth the audience's time |
 | `lesson` | `SECTIONS[].lesson` | Year + lesson title + tagline |
 | `case` | `SECTIONS[].cases[]` | Image/media + title + bullets |
@@ -158,11 +171,11 @@ Case studies show an image/media area alongside the title, subtitle, and bullet 
 | `map` | Auto-generated | Animated constellation of all lessons |
 | `takeaways` | `TAKEAWAYS` const | The 2–3 points to remember, plus one action |
 | `close` | Hardcoded | QR codes + contact info |
+| `settings` | Auto-generated | Hidden slide 0 with live controls; `?edit` opens on it |
 
 ### Talk Structure (Four-Step Outline)
 
 The template follows a speech coach's four-step outline: say what you'll cover and **why the audience should listen** (`agenda`, slide 2), deliver it (`SECTIONS`), then restate **only the most important points** and one action (`takeaways`). Open with the agenda, not a bio: mention credentials in the chapter where they back up a point. The presenter notes add a numbered signpost ("Second: FRICTION BUDGET") and a breath cue to every chapter. `python3 tools/lint_deck.py` warns when the agenda, its why-line or the takeaways are missing. Details: [Content Authoring § Talk Structure](docs/wiki/02-content-authoring.md#talk-structure-four-step-outline).
-| `settings` | Auto-generated | Hidden slide 0 with live controls |
 
 ### Case Study Layout Types
 
@@ -219,9 +232,9 @@ Set `layout:` on a case study entry:
 | `←` `PageUp` | Undo the last step, then previous slide |
 | `Home` | First slide |
 | `End` | Last slide |
-| `H` | Toggle UI chrome (presentation mode) |
+| `H` | Show or hide the UI chrome; it starts hidden unless you open `?edit` |
 | `B` or `.` / `W` or `,` | Black / white screen (what a clicker's blank button sends); the next press only brings the slide back |
-| `F` | Fullscreen |
+| `F` | Fullscreen (on the deck; `F` or `Esc` leaves it) |
 | `G` | Toggle layout grid (in move mode) |
 | `Cmd/Ctrl + F` or `/` | Search all slide text |
 | `N` | Open the presenter window (previews, notes, clock, pace) |
@@ -234,12 +247,11 @@ Set `layout:` on a case study entry:
 | URL | Mode |
 |-----|------|
 | `yoursite.com/` | View mode (default) — clean, no edit chrome |
-| `yoursite.com/?edit` | Edit mode — all chrome visible, even on mobile |
+| `yoursite.com/?edit` | Edit mode — all chrome visible, even on mobile; starts on Settings (slide 0) |
 | `yoursite.com/?view` | Explicit view mode (same as default) |
 | `yoursite.com/?landscape` | Shows "rotate to landscape" prompt on portrait phones |
 | `yoursite.com/?cut=20` | Opens one of the deck's [length cuts](#one-deck-several-lengths) |
 | `yoursite.com/?vertical` | Vertical scroll mode — slides flow down the page (long-form / web-doc reading) |
-| `yoursite.com/?edit` | Edit mode — lands on Settings slide (slide 0) so you can configure first |
 | `yoursite.com/?edit#15` | Edit mode, starting at slide 15 |
 | `yoursite.com/?notes` | Phone speaker companion — notes-only view for your phone |
 | `yoursite.com/?print` | Print mode — all slides as static 16:9 pages (File → Print works; `tools/export_pdf.py` drives it headlessly) |
@@ -316,7 +328,8 @@ Two or more keyframes on the same element build a WAAPI animation automatically.
 | `Shift + →` | Next image/video |
 | `Shift + ←` | Previous image/video |
 | `Shift + ↑` | Resume auto-advance |
-9. **Add `?look=sheet` (or `swiss`, `memo`, `atlas` and nine others) to the URL**, or open [`styles/index.html`](styles/index.html) to browse all twelve looks. The same slides become a construction-document sheet, a Swiss poster, a typewritten memo or a survey map; then run `node tools/lint_look.mjs --look sheet` and compare it with the original look (`--look noir`), which trips 7 generic-AI-design tells.
+
+**Try a look:** add `?look=sheet` (or `swiss`, `memo`, `atlas` and eight others) to the URL, or open [`styles/index.html`](styles/index.html) to browse all twelve looks. The same slides become a construction-document sheet, a Swiss poster, a typewritten memo or a survey map; then run `node tools/lint_look.mjs --look sheet` and compare it with the original look (`--look noir`), which trips 7 generic-AI-design tells.
 
 ---
 
@@ -339,7 +352,7 @@ fails when declared clicks and reachable clicks disagree. Contract, protocol and
 
 ## 🖋️ Looks (style library)
 
-Twelve art directions come from a curated library in [`styles/`](styles/README.md), modeled on [Keystone](https://github.com/ancarmona/keystone)'s approach (taste lives in a library of rules, tokens and example slides, not in model defaults): **Drawing Set** (`sheet`), **Folio** (`folio`), **House** (`house`), **Swiss** (`swiss`), **Transit** (`transit`), **Memo** (`memo`), **Riso** (`riso`), **Bauhaus** (`bauhaus`), **Gallery** (`gallery`), **Cyanotype** (`cyanotype`), **Broadside** (`broadside`), **Atlas** (`atlas`), plus the original **Noir**. Each comes from a real printed or built tradition. Browse them in [`styles/index.html`](styles/index.html). Pick one with `?look=<id>`, bake a default with `python3 tools/apply_look.py --default <id>`, or start a talk in one with `tools/new_talk.sh <slug> --title "…" --look <id>`. Page chrome is a separate setting: `?chrome=quiet` (the default: no header bar, page numbers or section labels on content slides), `full` or `none`. The deck stays a single file, and builders and interactivity don't change. `--motion-dir media/motion` also recolors seekable motion graphics to match. `node tools/lint_look.mjs` flags the stock AI look in a rendered deck, and `python3 tools/check_branding.py` stops a talk fork from shipping the template's social card, favicon or wordmark.
+Twelve art directions come from a curated library in [`styles/`](styles/README.md), modeled on [Keystone](https://github.com/ancarmona/keystone)'s approach (taste lives in a library of rules, tokens and example slides, not in model defaults): **Drawing Set** (`sheet`), **Folio** (`folio`), **House** (`house`), **Swiss** (`swiss`), **Transit** (`transit`), **Memo** (`memo`), **Riso** (`riso`), **Bauhaus** (`bauhaus`), **Gallery** (`gallery`), **Cyanotype** (`cyanotype`), **Broadside** (`broadside`), **Atlas** (`atlas`), plus the original **Noir**. Each comes from a real printed or built tradition. Browse them in [`styles/index.html`](styles/index.html). Pick one with `?look=<id>`, bake a default with `python3 tools/apply_look.py --default <id>`, or start a talk in one with `tools/new_talk.sh <slug> --title "…" --look <id>` (that script publishes to the `ibrews` account; [everyone else](#-fork-for-your-talk-pull-template-updates)). Page chrome is a separate setting: `?chrome=quiet` (the default: no header bar, page numbers or section labels on content slides), `full` or `none`. The deck stays a single file, and builders and interactivity don't change. `--motion-dir media/motion` also recolors seekable motion graphics to match. `node tools/lint_look.mjs` flags the stock AI look in a rendered deck, and `python3 tools/check_branding.py` stops a talk fork from shipping the template's social card, favicon or wordmark.
 
 | Drawing Set (`sheet`) | Folio (`folio`) | House (`house`) | Swiss (`swiss`) |
 |---|---|---|---|
@@ -349,14 +362,11 @@ Twelve art directions come from a curated library in [`styles/`](styles/README.m
 | Gallery (`gallery`) | Cyanotype (`cyanotype`) | Broadside (`broadside`) | Atlas (`atlas`) |
 | ![gallery](styles/looks/gallery/examples/chapter.jpg) | ![cyanotype](styles/looks/cyanotype/examples/chapter.jpg) | ![broadside](styles/looks/broadside/examples/chapter.jpg) | ![atlas](styles/looks/atlas/examples/chapter.jpg) |
 
----|---|---|
-| ![sheet](styles/looks/sheet/examples/chapter.jpg) | ![folio](styles/looks/folio/examples/chapter.jpg) | ![house](styles/looks/house/examples/chapter.jpg) |
-
 ---
 
 ## 🎨 Theme Editor
 
-The Settings slide (hidden slide 0, accessible via the slide grid) includes a full live theme editor:
+The Settings slide (hidden slide 0; open `index.html?edit`) includes a full live theme editor:
 
 ![Theme Editor](docs/screenshot-settings.png)
 
@@ -535,18 +545,28 @@ cases: [{
 
 ![Presenter window](docs/screenshot-presenter.png)
 
-A second window for your laptop screen while the deck is on the projector:
+A second window for your laptop screen while the deck is on the projector. Set your displays to extend, not mirror; move the deck to the projector and press `F` there; press `N` and keep the new window on your laptop. If nothing opens, allow pop-ups for the page.
 - The live slide and **exactly what your next click does** (the next step, or the next slide)
 - Notes at a size you choose, the clock, and pace: "1:20 behind", "Ends 3:42 PM, 0:50 over in a 20 min slot"
 - A strip of the whole talk, one block per slide as wide as its planned time, with a marker where you should be
 - A private slide picker (`/`), black and white screen, and the same keys as the deck, so a clicker works whichever window has focus
 
-- **Timing**: every run is recorded slide by slide. See where you overran, and let a real rehearsal become the plan instead of a word count
 - **Skip** next to any slide in the list drops it quietly; if the deck has [length cuts](#one-deck-several-lengths), a menu shows when each would end and switches to it
 
-It reconnects after a deck reload and works from `file://`. Details: [Presenter Tools](docs/wiki/06-presenter-tools.md#presenter-window-n).
+A deck reload keeps the slide, the step, the clock and a blacked-out screen, and this window reconnects. It works from `file://`. Details: [Presenter Tools](docs/wiki/06-presenter-tools.md#presenter-window-n).
+
+### Rehearse
+
+1. Press `N`. The clock starts when you leave the cover (or press **Start**).
+2. Give the talk, out loud, to the last slide.
+3. Press **Timing**: your time on every slide next to the plan, and where you ran longest.
+4. **Plan from this run** makes your own pace the plan, so "behind" and "Ends" follow how you talk instead of a word count.
+
+A run counts after one minute and three slides, and is kept in this browser for this address: a deck opened as a file and the same deck from `present.py` keep separate runs. Press **Reset** twice before the next run, and before the real talk.
 
 ### One Deck, Several Lengths
+
+Add `CUTS` to `index.html` just above `const AGENDA` (the sample deck has none), then mark what only the long version shows:
 
 ```javascript
 const CUTS = [
@@ -558,7 +578,7 @@ const CUTS = [
 { title:'Deep dive', only:['40'], secs:90, … }     // secs = your own planned time for this slide
 ```
 
-`index.html?cut=20` opens the short version: the slides, the agenda, the map and the "Third: …" signposts all follow. Switch in the presenter window while you talk and only the slides ahead of you change; the slot you were given stays the same. `python3 tools/estimate_timing.py --cut 20` times a cut, and `lint_deck.py` catches a misspelled one.
+`index.html` opens the first cut in the list, so put the full talk first. `index.html?cut=20` opens the short version (with `present.py`: `http://localhost:8000/?cut=20`): the slides, the agenda, the map and the "Third: …" signposts all follow. Switch in the presenter window while you talk and only the slides ahead of you change; the slot you were given stays the same. `python3 tools/estimate_timing.py --cut 20` times a cut, and `lint_deck.py` catches a misspelled `only`. A `?cut=` the deck does not have opens the first cut, so look at the length menu in the presenter window before you start.
 
 ### Split Presenter View (`Shift+P`)
 
@@ -570,15 +590,17 @@ Deck shrinks to the top 58% of the window; notes drawer pins to the bottom 42%. 
 python3 tools/present.py        # serves the deck here, prints the phone's address
 ```
 
-Press `N` on the deck, click **Phone** in the presenter window, and scan the code. The phone shows your notes, the clock, your pace and what the next click does. It has a large **Next**, plus Back, Black and a slide list. Next does what it does on the laptop: it finishes a running animation, then takes the next step.
+The deck opens in your browser at `http://localhost:8000/`. Press `N` on it, click **Phone** in the presenter window, and scan the code. The button is only there when `present.py` serves the deck, not when you open the file. If Windows asks whether Python may use the network, allow it, or the phone cannot connect. Keep the terminal open during the talk; Ctrl-C stops it. The phone shows your notes, the clock, your pace and what the next click does. It has a large **Next**, plus Back, Black and a slide list. Next does what it does on the laptop: it finishes a running animation, then takes the next step.
 
 It runs on your local network only. Conference Wi-Fi often keeps guests' devices apart, so the setup that works everywhere is your **phone's hotspot with the laptop joined to it**. The remote itself needs no internet, but the deck still loads its fonts and Three.js from the web; with no connection at all, serve the [offline folder](#a-folder-checked): `python3 tools/present.py --html ~/Desktop/my-talk/index.html`. If the connection drops, the phone says so and ignores presses instead of sending them late; the deck carries on. The address carries a random key that is new on each run, so do not show the code on the projector. Turn off your phone's auto-lock for the talk: over plain http a browser will not let the page keep the screen on.
 
 ### Phone Speaker Companion (`?notes`)
 
+For editing notes on the phone and syncing them through a Google Sheet. To drive a talk, use the [Phone Remote](#phone-remote-no-internet) above: it needs no setup.
+
 Open `index.html?notes` on your phone for a touch-optimized speaker view:
 - ▶/⏸ timer, ⟲ reset, slide navigation buttons, notes in bullets or script view
-- **Padlock clicker** (🔒): when locked, tapping advances the main deck remotely
+- **Padlock clicker** (🔒): when locked, tapping advances the main deck remotely (needs the Google Sheet sync below)
 - Calibration sweep captures slide thumbnails + video durations for the notes view
 - Cloud sync via Google Apps Script lets notes edits propagate across devices — see `tools/SETUP_NOTES_SYNC.md`
 
@@ -673,11 +695,11 @@ python3 tools/bundle_offline.py --out ~/Desktop/my-talk          # add --zip for
 python3 tools/bundle_offline.py --check-only ~/Desktop/my-talk   # run it again on the machine you will present from
 ```
 
-This copies the deck without the authoring files, stores every remote font, script, image and video next to it, and then **opens the copy in Chrome with the network cut off and walks every slide**. Missing pictures, dead videos, failed fonts and script errors are listed by slide. So is anything no export can carry, such as an embedded website or a YouTube video. Double-click `index.html` in the folder to present.
+This copies the deck without the authoring files, stores every remote font, script, image and video next to it, and then **opens the copy in Chrome with the network cut off and walks every slide**. Missing pictures, dead videos, failed fonts and script errors are listed by slide. So is anything no export can carry, such as an embedded website or a YouTube video. The last line says READY or NOT READY. Double-click `index.html` in the folder to present; to use the phone remote with it, run `python3 tools/present.py --html ~/Desktop/my-talk/index.html` from this repo, because the folder leaves the tools out.
 
 ### One file
 
-**📦 Export for Offline** in Settings → **Make one file** produces a single `.html` with the fonts, Three.js, slide modules, images and videos inside, plus your Settings and Move Mode changes from this browser. Open the deck over `http://` for this one (GitHub Pages or `python3 tools/serve_deck.py`): a page opened from a file is not allowed to read its own images. Large videos make a large file, so prefer the folder for those.
+Open `http://localhost:8000/?edit` while `python3 tools/present.py` is running, scroll down in Settings to **📦 Export for Offline**, press **Make one file**, wait for the **Download** link and click it. You get a single `.html` with the fonts, Three.js, slide modules, images and videos inside, every length cut included, plus your Settings and Move Mode changes from this browser. It needs internet once, to fetch the fonts and Three.js, and an `http://` address (GitHub Pages works too): a page opened from a file is not allowed to read its own images. Open the result once with the Wi-Fi off; unlike the folder, nothing checks it for you. Large videos make a large file, so prefer the folder for those.
 
 Either copy contains your speaker notes. QR codes are drawn by the deck itself and never need a connection.
 
@@ -1069,24 +1091,25 @@ nobody notices has gone stale is the same bug wearing a different hat.
 
 ## 🍴 Fork for Your Talk, Pull Template Updates
 
-The recommended workflow: **fork this repo for each talk**, then pull template updates as they ship.
+The recommended workflow: **one repo per talk**, started from a clone of this one, then pull template updates as they ship. Copy the whole repo, not just `index.html`: the slide modules, looks, images and tools live next to it. These commands need [`gh`](https://cli.github.com); without it, create an empty repo on GitHub, then `git remote add origin <its address>` and `git push -u origin main`.
 
 ```bash
-# 1. Fork on GitHub (or clone + push to a new repo)
-gh repo create my-talk-2026 --public --clone
-cp /path/to/spatial-deck/index.html .
-git add -A && git commit -m "Initial fork from spatial-deck" && git push
+# 1. Your own copy, with the template's history (that is what makes step 3 work)
+git clone https://github.com/ibrews/spatial-deck.git my-talk-2026
+cd my-talk-2026
+git remote rename origin template          # template updates come from here
+gh repo create my-talk-2026 --private --source . --remote origin --push
 
-# 2. Edit SECTIONS, add your content, media, etc.
+# 2. Edit SECTIONS, add your content. Pictures and videos go in media/:
+#    delete the "media/" line from .gitignore first, or git leaves them out and the published deck has no pictures.
 
 # 3. When the template gets new features, pull them in:
-git remote add template https://github.com/ibrews/spatial-deck.git
 git fetch template
 git merge template/main
 # Resolve any conflicts in SECTIONS (your content vs. sample content)
 ```
 
-Each fork gets its own GitHub Pages URL for sharing. Your content stays separate from the template, but you can always pull in new features (media cycler improvements, speaker notes, theme editor updates, etc.).
+To share it as a web page, make the repo public and turn on GitHub Pages (Settings → Pages → `main`). Your speaker notes are part of `index.html`, so everyone can read them there. Your content stays separate from the template, but you can always pull in new features (media cycler improvements, speaker notes, theme editor updates, etc.).
 
 ---
 
