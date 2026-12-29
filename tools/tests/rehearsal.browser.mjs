@@ -65,7 +65,17 @@ test('a cut or a skip chosen before the clock starts survives a reload; an edite
   await win.selectOption('#cut', 'a|b'); await page.waitForFunction(() => _cut === 'a|b'); assert.deepEqual(await gone(page), ['a|b', 40, 'Two']);
   await win.selectOption('#cut', '20'); await page.waitForFunction(() => _cut === '20'); await go(page, 5); await page.waitForTimeout(60);
   await context.unrouteAll(); await withSections(context, talk([titled('New')]), undefined, cuts);
-  await page.reload(); await page.waitForFunction(() => window._sdBooted && _talkStartTime); assert.deepEqual(await gone(page), ['20', 20, 'Long'], 'not whichever slide now has the old number');
+  await page.reload(); await page.waitForFunction(() => window._sdBooted && _talkStartTime); assert.deepEqual(await gone(page), ['20', 20, 'Long', 'Two'], 'the cut and the skipped case follow their titles');
+  assert.deepEqual(page.errors, []); await context.close();
+});
+
+test('a full-screen case follows its heading after a swap', async () => {
+  const full = title => cs(title, { layout: 'full', img: 'favicon.svg' });
+  const { context, page } = await deckPage(browser, { sections: [ch(1, {}, [full('One'), full('Two')])] });
+  await page.goto(server.url); await go(page, 5);
+  await context.unrouteAll(); await withSections(context, [ch(1, {}, [full('Two'), full('One')])]);
+  await page.reload(); await page.waitForFunction(() => window._sdBooted);
+  assert.deepEqual(await page.evaluate(() => [current, getSlideTitle(current)]), [4, 'Two']);
   assert.deepEqual(page.errors, []); await context.close();
 });
 
@@ -97,4 +107,55 @@ test('a run is recorded per slide, survives a reload, and can become the plan', 
   // The next run is a new row; the one in progress cannot be deleted from under itself.
   assert.equal(await win.locator('text=Delete this run').count(), 0); await page.evaluate(() => talkReset()); await page.waitForTimeout(60); await win.click('text=Back to the talk'); await win.click('#tim');
   await win.click('text=Delete this run'); await win.click('text=Press again to delete'); await win.waitForSelector('text=No rehearsals yet'); assert.deepEqual(page.errors, []); await context.close();
+});
+
+test('a cut link falls back, an explicit jump works, and an edited reload follows the case', async () => {
+  const { context, page } = await deckPage(browser, { sections: TALK, cuts: CUTS });
+  await page.goto(server.url + '?cut=short#7');
+  assert.equal(await page.evaluate(() => current), 4);
+  await page.evaluate(() => goTo(7));
+  assert.equal(await page.evaluate(() => current), 7);
+  await page.goto(server.url + '?cut=long#5');
+  assert.equal(await page.evaluate(() => _talkStartTime), null);
+  await page.keyboard.press('b');
+  await context.unrouteAll();
+  await withSections(context, [ch(1, {}, [cs('B'), cs('A')]), ...TALK.slice(1)], undefined, CUTS);
+  await page.reload();
+  assert.deepEqual(await page.evaluate(() => [current, window._sdBlank]), [4, 'black']);
+  await context.unrouteAll();
+  await withSections(context, [ch(1, {}, [cs('B', { only: 'short' }), cs('A')]), ...TALK.slice(1)], undefined, CUTS);
+  await page.reload();
+  assert.deepEqual(await page.evaluate(() => [current, window._sdBlank]), [3, 'black']);
+  await context.close();
+});
+
+test('corrupt session data cannot hide every exit or break the clock', async () => {
+  const { context, page } = await deckPage(browser, { sections: TALK, cuts: CUTS });
+  await page.goto(server.url + '#4');
+  await page.waitForTimeout(100);
+  await page.evaluate(() => {
+    _saveLive();
+    const d = JSON.parse(sessionStorage.getItem(_liveKey));
+    d.start = 'broken';
+    d.hid = allSlides.map((_, i) => i);  // hiding the slide on screen too is never a real state
+    sessionStorage.setItem(_liveKey, JSON.stringify(d));
+    window.removeEventListener('pagehide', _saveLive);
+  });
+  await page.reload();
+  assert.deepEqual(await page.evaluate(() => [current, talkElapsed(), nextVisible(current, 1)]), [4, 0, 5]);
+  await context.close();
+});
+
+test('reload after 30 seconds keeps the first slide in the rehearsal', async () => {
+  const { context, page } = await deckPage(browser, { sections: TALK });
+  await page.goto(server.url + '#3');
+  await page.evaluate(() => { talkResume(); });
+  await page.waitForFunction(() => !!_run);
+  await pass(page, 30);
+  assert.equal(await page.evaluate(() => readRuns().length), 0);
+  await page.reload();
+  await go(page, 4); await pass(page, 30); await go(page, 5); await pass(page, 30);
+  const times = await page.evaluate(() => readRuns()[0].secs);
+  for (const key of ['lesson:Lesson 1', 'case:A', 'case:B']) assert.ok(Math.abs(times[key] - 30) < 3, key);
+  await context.close();
 });

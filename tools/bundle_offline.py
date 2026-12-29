@@ -64,12 +64,20 @@ def human(n):
 # ── 1. Copy ────────────────────────────────────────────────────────────────
 def copy_deck(src: Path, out: Path, page: Path):
     code = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in [page, *sorted((src / "slides").rglob("*.js"))])
+    code = code.replace("%20", " ")
     left = []
     out.mkdir(parents=True, exist_ok=True)
     for p in sorted(src.iterdir()):
         name = p.name
         # A folder or file the deck never names is somebody's working material: leave it, and say so.
-        named = name in KEEP or re.search(r"""["'`(:|,]\s*(?:\./)?""" + re.escape(name) + (r"""/[^"'`\s]*\.(?!md\b)\w""" if p.is_dir() else ""), code)
+        path = r"\s*(?:\./)?" + re.escape(name)
+        named = name in KEEP or re.search(r"""["'`(:|,]""" + path, code)
+        if named and p.is_dir() and name not in KEEP:
+            # Match the opening quote so a name like "Pat's [2].png" stays whole.
+            quoted = r"""(["'`])""" + path + r"""/([^\r\n?#]+?)(?=\1|[?#])"""
+            css = r"url\(" + path + r"/([^\r\n?#)]+)(?=[?#)])"
+            files = (Path(m[2] or m[3]) for m in re.finditer(quoted + "|" + css, code))
+            named = any(not f.anchor and ".." not in f.parts and f.suffix and f.suffix != ".md" and (p / f).is_file() for f in files)
         if p == page:
             continue
         if name.startswith(".") or name in SKIP or name.endswith(".md") or not named or p.resolve() == out.resolve():

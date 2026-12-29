@@ -52,6 +52,7 @@ class Hub:
     def __init__(self):
         self.lock = threading.Lock()
         self.deck = None            # queue of the deck page in charge
+        self.window = 0
         self.phones = set()
         self.page = ""              # the phone page, supplied by the deck so the two always match
         self.last = {}              # newest 'deck' and 'state' message, for a phone that connects mid-talk
@@ -62,8 +63,10 @@ class Hub:
             if role == "deck":
                 if self.deck:
                     self._put(self.deck, {"type": "replaced"})
+                self.window += 1
                 self.deck = q
                 self.last = {}
+                self._all({"type": "gone"})
             else:
                 self.phones.add(q)
                 for m in (self.last.get("deck"), self.last.get("state")):
@@ -76,6 +79,7 @@ class Hub:
         with self.lock:
             if q is self.deck:
                 self.deck = None
+                self.last = {}
                 self._all({"type": "gone"})
             elif q in self.phones:
                 self.phones.discard(q)
@@ -93,10 +97,12 @@ class Hub:
 
     def _count(self):
         if self.deck:
-            self._put(self.deck, {"type": "phones", "n": len(self.phones)})
+            self._put(self.deck, {"type": "phones", "n": len(self.phones), "window": self.window})
 
     def from_deck(self, m):
         with self.lock:
+            if not self.deck or m.get("window") != self.window:
+                return
             if m.get("type") == "page":
                 self.page = str(m.get("html", ""))
             elif m.get("type") in ("deck", "state"):
@@ -105,7 +111,7 @@ class Hub:
 
     def command(self, m):
         with self.lock:
-            if not self.deck:
+            if not self.deck or "state" not in self.last:
                 return False
             self._put(self.deck, {"type": "cmd", "cmd": str(m.get("cmd", ""))[:20], "arg": m.get("arg"),
                                   "at": int(time.time() * 1000)})  # same clock as the deck, which drops a press it gets to too late

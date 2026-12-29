@@ -553,7 +553,7 @@ A second window for your laptop screen while the deck is on the projector. Set y
 
 - **Skip** next to any slide in the list drops it quietly; if the deck has [length cuts](#one-deck-several-lengths), a menu shows when each would end and switches to it
 
-A deck reload keeps the slide, the step, the clock and a blacked-out screen, and this window reconnects. It works from `file://`. Details: [Presenter Tools](docs/wiki/06-presenter-tools.md#presenter-window-n).
+A reload keeps the slide, step, clock and blackout, and this window reconnects. After edits, the deck follows the slide by type and title. If the slide is missing or hidden, it falls back to the previous visible slide. It works from `file://`. Details: [Presenter Tools](docs/wiki/06-presenter-tools.md#presenter-window-n).
 
 ### Rehearse
 
@@ -578,7 +578,7 @@ const CUTS = [
 { title:'Deep dive', only:['40'], secs:90, … }     // secs = your own planned time for this slide
 ```
 
-`index.html` opens the first cut in the list, so put the full talk first. `index.html?cut=20` opens the short version (with `present.py`: `http://localhost:8000/?cut=20`): the slides, the agenda, the map and the "Third: …" signposts all follow. Switch in the presenter window while you talk and only the slides ahead of you change; the slot you were given stays the same. `python3 tools/estimate_timing.py --cut 20` times a cut, and `lint_deck.py` catches a misspelled `only`. A `?cut=` the deck does not have opens the first cut, so look at the length menu in the presenter window before you start.
+`index.html` opens the first cut in the list, so put the full talk first. A numbered link to a slide outside the cut lands on the previous visible slide. `index.html?cut=20` opens the short version (with `present.py`: `http://localhost:8000/?cut=20`): the slides, the agenda, the map and the "Third: …" signposts all follow. Switch in the presenter window while you talk and only the slides ahead of you change; the slot you were given stays the same. `python3 tools/estimate_timing.py --cut 20` times a cut, and `lint_deck.py` catches a misspelled `only`. A `?cut=` the deck does not have opens the first cut, so look at the length menu in the presenter window before you start.
 
 ### Split Presenter View (`Shift+P`)
 
@@ -592,7 +592,7 @@ python3 tools/present.py        # serves the deck here, prints the phone's addre
 
 The deck opens in your browser at `http://localhost:8000/`. Press `N` on it, click **Phone** in the presenter window, and scan the code. The button is only there when `present.py` serves the deck, not when you open the file. If Windows asks whether Python may use the network, allow it, or the phone cannot connect. Keep the terminal open during the talk; Ctrl-C stops it. The phone shows your notes, the clock, your pace and what the next click does. It has a large **Next**, plus Back, Black and a slide list. Next does what it does on the laptop: it finishes a running animation, then takes the next step.
 
-It runs on your local network only. Conference Wi-Fi often keeps guests' devices apart, so the setup that works everywhere is your **phone's hotspot with the laptop joined to it**. The remote itself needs no internet, but the deck still loads its fonts and Three.js from the web; with no connection at all, serve the [offline folder](#a-folder-checked): `python3 tools/present.py --html ~/Desktop/my-talk/index.html`. If the connection drops, the phone says so and ignores presses instead of sending them late; the deck carries on. The address carries a random key that is new on each run, so do not show the code on the projector. Turn off your phone's auto-lock for the talk: over plain http a browser will not let the page keep the screen on.
+It runs on your local network only. Conference Wi-Fi often keeps guests' devices apart, so the setup that works everywhere is your **phone's hotspot with the laptop joined to it**. The remote itself needs no internet, but the deck still loads its fonts and Three.js from the web; with no connection at all, serve the [offline folder](#a-folder-checked): `python3 tools/present.py --html ~/Desktop/my-talk/index.html`. If the connection drops, the phone ignores presses until it receives fresh slide state. A double tap on Next during blackout just lifts the curtain; the deck carries on. The address carries a random key that is new on each run, so do not show the code on the projector. Turn off your phone's auto-lock for the talk: over plain http a browser will not let the page keep the screen on.
 
 ### Phone Speaker Companion (`?notes`)
 
@@ -695,11 +695,11 @@ python3 tools/bundle_offline.py --out ~/Desktop/my-talk          # add --zip for
 python3 tools/bundle_offline.py --check-only ~/Desktop/my-talk   # run it again on the machine you will present from
 ```
 
-This copies the deck without the authoring files, stores every remote font, script, image and video next to it, and then **opens the copy in Chrome with the network cut off and walks every slide**. Missing pictures, dead videos, failed fonts and script errors are listed by slide. So is anything no export can carry, such as an embedded website or a YouTube video. The last line says READY or NOT READY. Double-click `index.html` in the folder to present; to use the phone remote with it, run `python3 tools/present.py --html ~/Desktop/my-talk/index.html` from this repo, because the folder leaves the tools out.
+Local folder and picture names can use spaces or `%20` in slide paths. This copies the deck without the authoring files, stores every remote font, script, image and video next to it, and then **opens the copy in Chrome with the network cut off and walks every slide**. Missing pictures, dead videos, failed fonts and script errors are listed by slide. So is anything no export can carry, such as an embedded website or a YouTube video. The last line says READY or NOT READY. Double-click `index.html` in the folder to present; to use the phone remote with it, run `python3 tools/present.py --html ~/Desktop/my-talk/index.html` from this repo, because the folder leaves the tools out.
 
 ### One file
 
-Open `http://localhost:8000/?edit` while `python3 tools/present.py` is running, scroll down in Settings to **📦 Export for Offline**, press **Make one file**, wait for the **Download** link and click it. You get a single `.html` with the fonts, Three.js, slide modules, images and videos inside, every length cut included, plus your Settings and Move Mode changes from this browser. It needs internet once, to fetch the fonts and Three.js, and an `http://` address (GitHub Pages works too): a page opened from a file is not allowed to read its own images. Open the result once with the Wi-Fi off; unlike the folder, nothing checks it for you. Large videos make a large file, so prefer the folder for those.
+Open `http://localhost:8000/?edit` while `python3 tools/present.py` is running, scroll down in Settings to **📦 Export for Offline**, press **Make one file**, wait for the **Download** link and click it. You get a single `.html` with the fonts, Three.js, slide modules, images and videos inside, every length cut included, plus your Settings and Move Mode changes from this browser. It needs internet once, to fetch the fonts and Three.js, and an `http://` address (GitHub Pages works too): a page opened from a file is not allowed to read its own images. Images in local frames are included when the browser can fetch them. Check the export warnings for any that still need a connection. Open the result once with the Wi-Fi off; unlike the folder, nothing checks it for you. Large videos make a large file, so prefer the folder for those.
 
 Either copy contains your speaker notes. QR codes are drawn by the deck itself and never need a connection.
 

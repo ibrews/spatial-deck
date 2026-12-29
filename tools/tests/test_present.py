@@ -14,6 +14,45 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import present  # noqa: E402
 
+
+class Relay(unittest.TestCase):
+    def test_delayed_window_cannot_replace_the_current_state_or_page(self):
+        h = present.Hub()
+        a = h.join("deck")
+        first = a.get_nowait().get("window", "a")
+        phone = h.join("phone")
+        b = h.join("deck")
+        second = b.get_nowait().get("window", "b")
+        while not phone.empty():
+            phone.get_nowait()  # transition before the new deck posts
+        for window, slide in [(second, 7), (first, 2)]:
+            h.from_deck({"type": "page", "window": window, "html": str(slide)})
+            h.from_deck({"type": "deck", "window": window, "title": str(slide)})
+            h.from_deck({"type": "state", "window": window, "slide": slide})
+        self.assertEqual(h.last["state"]["slide"], 7)
+        self.assertEqual(h.page, "7")
+        self.assertEqual(h.last["deck"]["title"], "7")
+        self.assertEqual(phone.get_nowait()["type"], "deck")
+        self.assertEqual(phone.get_nowait()["slide"], 7)
+        self.assertTrue(phone.empty())
+
+    def test_deck_gets_both_directions_even_before_state_catches_up(self):
+        h = present.Hub()
+        q = h.join("deck")
+        window = q.get_nowait().get("window")
+        h.from_deck({"type": "state", "window": window, "blank": "black"})
+        self.assertTrue(h.command({"cmd": "next"}))
+        self.assertTrue(h.command({"cmd": "next"}))
+        self.assertEqual(q.get_nowait()["cmd"], "next")
+        self.assertEqual(q.get_nowait()["cmd"], "next")
+        self.assertTrue(h.command({"cmd": "prev"}))
+        self.assertEqual(q.get_nowait()["cmd"], "prev")
+        h.from_deck({"type": "state", "window": window, "blank": ""})
+        self.assertTrue(h.command({"cmd": "next"}))
+        self.assertTrue(h.command({"cmd": "next"}))
+        self.assertEqual(q.qsize(), 2)  # ordinary quick advances still work
+
+
 LAN = next(iter(present.addresses()), None)
 
 

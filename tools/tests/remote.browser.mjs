@@ -157,3 +157,45 @@ test('video files answer byte ranges, so a clip can seek', opts, async () => {
   assert.deepEqual(await part('bytes=-5'), [206, `bytes ${all.length - 5}-${all.length - 1}/${all.length}`, all.subarray(-5).toString()]);
   assert.equal((await part('bytes=999999-'))[0], 416); assert.equal((await fetch(u)).headers.get('accept-ranges'), 'bytes');
 });
+
+test('lost phone sends no requests and a double Next only clears black', opts, async () => {
+  const d = await deck(), p = await phone();
+  await until(p.page, () => !document.body.classList.contains('lost') && document.getElementById('blk').hasAttribute('aria-pressed'));
+  await p.page.tap('#blk');
+  await until(p.page, () => document.getElementById('blk').getAttribute('aria-pressed') === 'true');
+  await p.page.evaluate(() => { const next = document.getElementById('next'); next.click(); next.click(); });
+  await until(d.page, () => !window._sdBlank);
+  await d.page.waitForTimeout(500);
+  assert.equal(await d.page.evaluate(() => current), 1);
+  await d.context.close();
+  await until(p.page, () => document.body.classList.contains('lost'));
+  const sent = [];
+  p.page.on('request', r => { if (r.url().endsWith('/_sd/cmd')) sent.push(r.url()); });
+  await p.page.evaluate(() => document.getElementById('next').click());
+  await p.page.waitForTimeout(150);
+  assert.deepEqual(sent, []);
+  await p.context.close();
+});
+
+test('a delayed update from a replaced tab never reaches the phone', opts, async () => {
+  const a = await deck(), p = await phone();
+  await until(a.page, () => _phones === 1);
+  let release, held;
+  const wait = new Promise(resolve => { release = resolve; });
+  const ready = new Promise(resolve => { held = resolve; });
+  await a.context.route('**/_sd/deck', async r => {
+    if (r.request().postDataJSON().type === 'state') { held(); await wait; }
+    await r.continue();
+  });
+  await a.page.evaluate(() => goTo(3));
+  assert.equal(await Promise.race([ready.then(() => true), a.page.waitForTimeout(5000)]), true, 'captured the first tab’s post');
+  const b = await deck();
+  await b.page.evaluate(() => goTo(4));
+  await until(p.page, () => document.getElementById('notes').textContent.includes('Three clicks'));
+  const late = a.page.waitForResponse(r => r.url().endsWith('/_sd/deck') && r.request().postDataJSON().type === 'state');
+  release();
+  await late;
+  await p.page.waitForTimeout(200);
+  assert.match(await p.page.textContent('#notes'), /Three clicks/);
+  await a.context.close(); await b.context.close(); await p.context.close();
+});

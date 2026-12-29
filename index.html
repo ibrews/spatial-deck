@@ -2178,7 +2178,7 @@ function applyCut(id,all){const c=_cuts.find(x=>x.id===String(id));if(!c)return 
     if(out&&s.dataset.hidden!=='1'){s.dataset.hidden='1';s.dataset.cut='1';}else if(!out&&s.dataset.cut==='1'){delete s.dataset.hidden;delete s.dataset.cut;}});
   if(!live)_cutMin=+c.minutes||0;  // a switch in mid-talk shortens the talk, not the slot you were given
   _syncSections();if(typeof stageChanged==='function'&&window._sdBooted)stageChanged();return true;}
-function toggleSkip(i){const s=allSlides[i];if(!s||i===current||s.dataset.type==='settings')return;if(s.dataset.hidden==='1'){delete s.dataset.hidden;delete s.dataset.cut;}else s.dataset.hidden='1';_syncSections();stageChanged();}
+function toggleSkip(i){const s=allSlides[i];if(!s||i===current||s.dataset.type==='settings')return;if(s.dataset.hidden==='1'){delete s.dataset.hidden;delete s.dataset.cut;}else if(allSlides.some((sl,j)=>j&&j!==i&&sl.dataset.hidden!=='1'))s.dataset.hidden='1';_syncSections();stageChanged();}
 function _syncSections(){const on=_liveSections(),ag=deck.querySelector('.slide-agenda');
   if(ag&&_cuts.length){[...ag.querySelectorAll('.agenda-list li')].forEach((li,i)=>{const k=on.indexOf(i);li.style.display=k<0?'none':'';li.querySelector('.ag-n').textContent=String(k+1).padStart(2,'0');});
     ag.querySelector('.agenda-list').style.setProperty('--ag-cols',on.length<=5?Math.max(1,on.length):Math.ceil(on.length/2));
@@ -2216,7 +2216,10 @@ function updateStepIndicator(){const el=document.getElementById('step-indicator'
 function updateHUD(){document.getElementById('counter').textContent=`${String(current).padStart(2,'0')} / ${String(total-1).padStart(2,'0')}`;updateStepIndicator();buildGrid();}
 function _primeSlideMedia(n){const cur=allSlides[n];if(cur)cur.querySelectorAll('video').forEach(v=>{v.preload='auto';try{v.load();}catch(_){}});[n-1,n+1].forEach(ni=>{if(ni<0||ni>=allSlides.length)return;const ns=allSlides[ni];if(ns)ns.querySelectorAll('video').forEach(v=>{if(v.preload==='none'){v.preload='metadata';try{v.load();}catch(_){}}});});}
 function updateHash(){const hash='#'+current;if(location.hash!==hash)history.replaceState(history.state,'',hash);}
-function goToFromHash(){const raw=location.hash.slice(1);if(/^\d+$/.test(raw)&&Number(raw)<total)goTo(Number(raw));}
+function visibleAtOrBefore(i){while(i>0&&allSlides[i].dataset.hidden==='1')i--;return i||nextVisible(0,1);}
+function goToFromHash(){const raw=location.hash.slice(1);if(!/^\d+$/.test(raw)||Number(raw)>=total)return;
+  const i=Number(raw),to=i&&_stageMode?visibleAtOrBefore(i):i;
+  goTo(to);if(to!==i)updateHash();}
 document.getElementById('btn-next').addEventListener('click',()=>forward());
 document.getElementById('btn-prev').addEventListener('click',()=>backward());
 // A link inside a slide opens its URL; it must not also advance the deck.
@@ -2599,7 +2602,7 @@ function getSlideNotes(idx){
 function _plainTitle(h){const d=document.createElement('template');d.innerHTML=h.replace(/<br\s*\/?>/gi,' ');return d.content.textContent.replace(/\s+/g,' ').trim();}
 function getSlideTitle(idx){
   const sl=allSlides[idx];if(!sl)return'';
-  const el=sl.querySelector('.lesson-title,.case-title,.talk-title,.close-title,.cfg-title,.map-label');
+  const el=sl.querySelector('.lesson-title,.case-title,.talk-title,.close-title,.cfg-title,.map-label,.full-overlay h2');
   if(!el){if(sl.dataset.sdMod){const c=SECTIONS[+sl.dataset.section]?.cases?.[+sl.dataset.caseIndex],h=sl.querySelector('h1,h2');const t=(c&&(c.title||c.props?.title))||(h&&h.innerHTML);
       return t?_plainTitle(String(t)):sl.dataset.sdMod.split('/').pop().replace(/-/g,' ').replace(/^./,x=>x.toUpperCase());}return'Slide '+idx;}
   return el.querySelector&&el.querySelector('br')?_plainTitle(el.innerHTML):el.textContent.replace(/\n/g,' ');
@@ -2636,7 +2639,7 @@ function _notesPlan(i){const s=allSlides[i],x=s.dataset.type==='lesson'?SECTIONS
 // so a run still lines up after you add or move slides.
 const _runsKey='sd-runs:'+location.pathname,_planKey='sd-plan:'+location.pathname,RUNS_MAX=12;
 let _run=null;
-function slideKeys(){const n={};return allSlides.map((s,i)=>{const k=(s.dataset.type||'')+':'+getSlideTitle(i).replace(/\s+/g,' ').trim();n[k]=(n[k]||0)+1;return n[k]>1?k+' #'+n[k]:k;});}
+function slideKeys(){const n={};return allSlides.map((s,i)=>{const k=(s.dataset.type||'')+':'+getSlideTitle(i).replace(/\s+/g,' ').trim().replace(/#/g,'##');n[k]=(n[k]||0)+1;return n[k]>1?k+' #'+n[k]:k;});}
 function readRuns(){try{const r=JSON.parse(localStorage.getItem(_runsKey)||'[]');return Array.isArray(r)?r.filter(x=>x&&x.id&&x.secs):[];}catch(e){return[];}}
 function _writeRuns(r){try{localStorage.setItem(_runsKey,JSON.stringify(r.slice(0,RUNS_MAX)));}catch(e){}}
 function markRun(){if(!_stageMode)return;if(!_talkStartTime){_run=null;return;}
@@ -2683,7 +2686,13 @@ function _toConsole(m){if(_notesWin&&!_notesWin.closed)try{_notesWin.postMessage
 function sendNotesUpdate(){if(!_notesWin||_notesWin.closed)return;
   const d=_consoleDeck(),sig=JSON.stringify(d);if(sig!==_sentDeck){_sentDeck=sig;_toConsole(d);}_toConsole(_consoleState());}
 document.addEventListener('sd:stage',()=>sendNotesUpdate());
-const STAGE_CMDS={next:()=>window._sdBlank?setBlank(''):forward(),prev:()=>window._sdBlank?setBlank(''):backward(),
+// Only the deck knows which press actually lifted the curtain.
+let _liftCmd='',_liftAt=0;
+function stageMove(cmd,move){
+  if(window._sdBlank){_liftCmd=cmd;_liftAt=performance.now();setBlank('');return;}
+  if(cmd===_liftCmd&&performance.now()-_liftAt<700)return;
+  _liftCmd='';move();}
+const STAGE_CMDS={next:()=>stageMove('next',forward),prev:()=>stageMove('prev',backward),
   goto:n=>{n=Math.trunc(+n);if(!(n>=0&&n<total))return;setBlank('');goTo(n);},black:()=>toggleBlank('black'),white:()=>toggleBlank('white'),
   start:()=>talkResume(),pause:()=>talkPause(),reset:()=>talkReset(),target:sec=>setTalkTarget(sec),cut:id=>applyCut(id),skip:i=>toggleSkip(+i),
   runs:()=>_toConsole(runReport()),plan:id=>{planFrom(id);_toConsole(runReport());},forget:id=>{_writeRuns(readRuns().filter(r=>r.id!==+id));_toConsole(runReport());}};
@@ -2700,20 +2709,22 @@ addEventListener('message',e=>{const d=e.data;if(!d||d.sdc!==1||!e.source||e.sou
 let _phones=0,_remoteMemo;
 function _remoteLink(){if(_remoteMemo===undefined){const u=window.SD_RELAY&&window.SD_RELAY.url;_remoteMemo=u?{url:u,qr:typeof sdQR==='function'?sdQR(u):''}:null;}return _remoteMemo;}
 if(window.SD_RELAY&&window.EventSource&&!/[?&](preview|print|shot|notes)\b/.test(location.search))addEventListener('load',()=>{
-  let sent='',busy=false,again=false;
-  const post=m=>fetch('/_sd/deck',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(m)});
+  let sent='',busy=false,again=false,owner=0;
+  const post=(m,id)=>fetch('/_sd/deck',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...m,window:id})});
   // One request at a time, always with the newest state, so a slow network cannot deliver an old slide last.
-  async function push(){if(!_phones)return;if(busy){again=true;return;}busy=true;
-    try{const d=_consoleDeck(),sig=JSON.stringify(d);if(sig!==sent){await post(d);sent=sig;}await post(_consoleState());}catch(e){sent='';}
+  async function push(){if(!_phones)return;if(busy){again=true;return;}busy=true;const id=owner;
+    try{const d=_consoleDeck(),sig=JSON.stringify(d);if(sig!==sent){await post(d,id);if(id===owner)sent=sig;}if(id===owner)await post(_consoleState(),id);}catch(e){sent='';}
     busy=false;if(again){again=false;push();}}
   let es;
   const join=()=>{es=new EventSource('/_sd/events?as=deck');
-  es.onopen=()=>{sent='';post({type:'page',html:_consoleHTML(true)}).then(push,()=>{});};
-  es.onerror=()=>{_phones=0;};
+  es.onerror=()=>{owner=0;_phones=0;};
   es.onmessage=e=>{const m=JSON.parse(e.data);
     if(m.type==='cmd'){if(Date.now()-m.at<2500)stageCommand(m.cmd,m.arg);}  // a deck that froze for a moment must not catch up on every press at once
-    else if(m.type==='phones'){if(m.n>_phones)sent='';_phones=m.n;push();sendNotesUpdate();}
-    else if(m.type==='replaced'){es.close();_phones=0;_stageToast('This deck was opened in another window. The phone remote follows that one now, until you come back to this one.');
+    else if(m.type==='phones'){
+      // Keep the connection number with the request even if the tab rejoins before it finishes.
+      if(owner!==m.window){owner=m.window;sent='';post({type:'page',html:_consoleHTML(true)},owner).catch(()=>{});}
+      if(m.n>_phones)sent='';_phones=m.n;push();sendNotesUpdate();}
+    else if(m.type==='replaced'){es.close();owner=0;_phones=0;_stageToast('This deck was opened in another window. The phone remote follows that one now, until you come back to this one.');
       // Opened twice by accident, looked up something, closed it: the deck you return to is the one the phone should drive.
       const back=()=>{if(document.visibilityState!=='visible')return;removeEventListener('focus',back);document.removeEventListener('visibilitychange',back);document.removeEventListener('keydown',back,true);join();};
       addEventListener('focus',back);document.addEventListener('visibilitychange',back);document.addEventListener('keydown',back,true);}};};
@@ -2792,7 +2803,9 @@ function _consoleApp(remote){
   const keep=()=>{try{localStorage.setItem('sd-console',JSON.stringify(cfg));}catch(e){}};
   const deck=()=>window.opener&&!window.opener.closed?window.opener:null;
   // A press the laptop did not take is dropped and shown, never retried: a late Next is worse than a missed one.
-  const post=m=>{if(remote){if(m.type==='cmd'){navigator.vibrate&&navigator.vibrate(12);fetch('/_sd/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(m),signal:AbortSignal.timeout?AbortSignal.timeout(2500):undefined}).then(r=>{if(!r.ok)lose();},lose);}return;}
+  const post=m=>{if(remote){if(m.type==='cmd'){
+      if(!S||document.body.classList.contains('lost')||Date.now()-last>4500)return;
+      navigator.vibrate&&navigator.vibrate(12);fetch('/_sd/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(m),signal:AbortSignal.timeout?AbortSignal.timeout(2500):undefined}).then(r=>{if(!r.ok)lose();},lose);}return;}
     const d=deck();if(d)d.postMessage(Object.assign({sdc:1},m),'*');};
   const cmd=(c,a)=>post({type:'cmd',cmd:c,arg:a});
   const mmss=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return(h?h+':':'')+String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
@@ -2806,11 +2819,11 @@ function _consoleApp(remote){
   addEventListener('message',e=>{const d=e.data;if(!d||d.sdc!==1)return;
     for(const k in frames)if(e.source===frames[k].contentWindow){if(d.type==='preview-ready')showIn(k);return;}
     if(!remote&&e.source===window.opener)got(d);});
-  function got(d){last=Date.now();document.body.classList.remove('lost');
+  function got(d){if(!remote||(d.type==='state'&&D.slides.length)){last=Date.now();document.body.classList.remove('lost');}
     if(d.type==='deck'){Object.assign(D,d);document.title='Presenter · '+d.title;strip();if($('pick').classList.contains('open')){hits=hits.map(h=>D.slides[h.i]);list(true);}fresh=false;S=S||null;}
     else if(d.type==='runs')times(d);
     else if(d.type==='state'){if(!D.slides.length)return;const p=S;S=d;draw(p);}}
-  if(remote){let es=null;const open=()=>{if(es)es.close();es=new EventSource('/_sd/events?as=phone');es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='gone')lose();else if(d.type==='alive'){last=Date.now();document.body.classList.remove('lost');}else got(d);};};open();
+  if(remote){let es=null;const open=()=>{if(es)es.close();lose();es=new EventSource('/_sd/events?as=phone');es.onerror=lose;es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='gone')lose();else if(d.type==='alive'){if(!document.body.classList.contains('lost')&&Date.now()-last<=4500)last=Date.now();}else got(d);};};open();
     // A locked phone drops the connection; pick it up the moment the screen is back instead of waiting for a retry.
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){open();awake();}});
     const awake=()=>{try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{});}catch(e){}};addEventListener('click',awake,{once:true});}
@@ -3044,16 +3057,19 @@ async function buildStandalone(say=()=>{}){
   // Files: every quoted path in the source that exists, plus whatever the live page is showing.
   const want=new Map(),shown=new Set();
   const note=(p,base,live)=>{if(!ASSET.test(p.split(/[?#]/)[0]))return;let u;try{u=new URL(p,base).href.split('#')[0];}catch(e){return;}want.set(u,live||want.get(u)||false);};
-  const QUOTED=/["'`(]\s*((?:https?:\/\/|\.{0,2}\/)?[^"'`()<>{}$\\|,;*:]+\.\w{2,5})(?=\s*["'`)?#])/g;
+  const QUOTED=/["'`(]\s*((?:https?:\/\/|\.{0,2}\/)?[^"'`()<>{}$\\|,;*:]+\.\w{2,5}(?:\?[^"'`()<>\s#]*)?)(?=\s*["'`)#])/g;
   for(const [s,b] of src)for(const m of s.matchAll(QUOTED))note(m[1],root+b,false);
   document.querySelectorAll('#deck img[src],#deck video[src],#deck source[src],#deck audio[src]').forEach(e=>note(e.getAttribute('src'),page,true));
   performance.getEntriesByType('resource').forEach(e=>{if(e.name.startsWith(root))note(e.name,page,false);});
   for(const p of pages){say('Slide '+p.split('/').pop()+'…');try{
     let h=await inline(await text(root+p),root+p);const dir=(root+p).replace(/[^/]*$/,'');
-    h=await all(h,/(["'(])((?:\.{0,2}\/)?[\w@%.\- \/]+\.(?:png|jpe?g|gif|webp|avif|svg|mp4|webm|mp3|wav|woff2?|json|glb))(?=["')])/gi,async m=>{try{return m[1]+await data(new URL(m[2],dir).href);}catch(e){return null;}});
+    h=await all(h,/(["'(])((?:https?:\/\/[^"'()\s]+|(?:\.{0,2}\/)?[\w@%.\- \/]+\.\w+))(?=["')])/gi,async m=>{
+      const path=m[2].split(/[?#]/)[0];if(!ASSET.test(path))return null;
+      const u=new URL(m[2].replace(/&amp;/g,'&'),dir);
+      try{return m[1]+await data(u.href);}catch(e){(u.href.startsWith(root)?missing:remote).add(u.href);return null;}});
     map[p]='data:text/html;charset=utf-8,'+encodeURIComponent(h.replace(/<head[^>]*>/i,m=>m+'<script>window.SD_LOOK_SRC='+JSON.stringify(lookSrc)+'</'+'script>'));
   }catch(e){missing.add(p);}}
-  let n=0;for(const [u,live] of want){say('Media '+(++n)+' of '+want.size+'…');const key=u.startsWith(root)?decodeURIComponent(u.slice(root.length)):u;
+  let n=0;for(const [u,live] of want){say('Media '+(++n)+' of '+want.size+'…');const key=u.startsWith(root)?u.slice(root.length):u;
     try{const r=await data(u);if(!/^data:text\/html/.test(r))map[key]=r;}catch(e){if(live)(key===u?remote:missing).add(key);}}
   html=await all(html,/(<script type="importmap">)(\s*\{[^<]*\}\s*)(<\/script>)/g,async m=>{say('Three.js…');return m[1]+await importmap(m[2],words)+m[3];});
   html=await inline(html,page);
@@ -3063,7 +3079,8 @@ async function buildStandalone(say=()=>{}){
     try{if(!localStorage.getItem(id)){localStorage.setItem(id,'1');for(var s in mine)localStorage.setItem(s,mine[s]);}}catch(e){}  // once: later changes on that machine stay
     var B={},dir=document.baseURI.split(/[?#]/)[0].replace(/[^/]*$/,'');
     function find(u){if(!u||/^(data|blob|javascript):|^#/.test(u))return null;var m=/^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(u),k=u.split('#')[0];
-      if(!M[k]){try{k=new URL(m[1],dir).href;if(k.indexOf(dir)===0)k=k.slice(dir.length);k=decodeURIComponent(k);}catch(e){return null;}}
+      if(!M[k]){try{k=new URL(k,dir).href;if(k.indexOf(dir)===0)k=k.slice(dir.length);
+        if(!M[k])k=k.split('?')[0];}catch(e){return null;}}
       if(!Object.prototype.hasOwnProperty.call(M,k))return null;
       if(!B[k]){var d=M[k],c=d.indexOf(','),h=d.slice(5,c),t=/;base64$/.test(h),s=t?atob(d.slice(c+1)):decodeURIComponent(d.slice(c+1)),a=s;
         if(t){a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);}
@@ -4072,22 +4089,70 @@ let _lastLive='',_ownLive=false;  // _ownLive: the saved talk is this tab's, so 
 // Which slides this deck has, and which cuts each is in, as one number.
 function _deckSig(){if(_deckSig.v===undefined)_deckSig.v=[...slideKeys().map((k,i)=>k+'|'+_cuts.filter(c=>_slideIn(i,c.id)).map(c=>c.id)).join('\n')].reduce((h,c)=>(h*31+c.codePointAt(0))|0,7);return _deckSig.v;}
 function _saveLive(){if(!_stageMode||!window._sdBooted)return;
-  const st=stageState(),d={v:1,slide:st.slide,step:st.step,blank:st.blank,start:_talkStartTime,pausedAt:_talkPausedAt,from:_talkFrom,slideEl:_slideEl,slideAt:_slideAt,cut:_cut,cutMin:_cutMin,sig:_deckSig(),hid:allSlides.reduce((a,s,i)=>{if(s.dataset.hidden==='1')a.push(s.dataset.cut==='1'?-i:i);return a;},[]),run:_run&&{id:_run.id,el:_run.el,at:_run.at},ts:Date.now()};
+  const keys=slideKeys(),st=stageState();
+  const skipped=keys.filter((_,i)=>i&&allSlides[i].dataset.hidden==='1'&&allSlides[i].dataset.cut!=='1');
+  const d={v:1,slide:st.slide,key:keys[st.slide],skipped,step:st.step,blank:st.blank,start:_talkStartTime,pausedAt:_talkPausedAt,from:_talkFrom,slideEl:_slideEl,slideAt:_slideAt,cut:_cut,cutMin:_cutMin,sig:_deckSig(),hid:allSlides.reduce((a,s,i)=>{if(s.dataset.hidden==='1')a.push(s.dataset.cut==='1'?-i:i);return a;},[]),run:_run&&{id:_run.id,el:_run.el,at:_run.at,secs:_run.secs},ts:Date.now()};
   const j=JSON.stringify(d);_lastLive=j;
   try{sessionStorage.setItem(_liveKey,j);if(_talkStartTime)localStorage.setItem(_liveKey,j);else if(_ownLive)localStorage.removeItem(_liveKey);_ownLive=!!_talkStartTime;}catch(e){}}
-function _readLive(store){try{const d=JSON.parse(store.getItem(_liveKey)||'null');return d&&d.v===1&&Number.isInteger(d.slide)&&d.slide>0&&d.slide<total?d:null;}catch(e){return null;}}
+function _readLive(store){try{
+  const d=JSON.parse(store.getItem(_liveKey)||'null');
+  if(!d||d.v!==1)return null;
+  const ahead=d.ts-Date.now();
+  if(!Number.isSafeInteger(d.slide)||d.slide<0||!Number.isSafeInteger(d.ts)||d.ts<=0||ahead>60000)return {blank:d.blank,ts:0};
+  if(ahead>0){d.ts-=ahead;if(Number.isSafeInteger(d.start))d.start-=ahead;if(Number.isSafeInteger(d.pausedAt))d.pausedAt-=ahead;}
+  const end=d.pausedAt??d.ts;
+  if(!Number.isSafeInteger(d.start)||d.start<=0||!Number.isSafeInteger(end)||end<d.start||end>d.ts){
+    d.start=d.pausedAt=d.run=null;
+  }else{
+    const elapsed=(end-d.start)/1000;
+    if(!Number.isFinite(d.slideEl)||d.slideEl<0||d.slideEl>elapsed)d.slideEl=0;
+    if(!Number.isInteger(d.from)||d.from<1||d.from>=total)d.from=1;
+    if(!Number.isInteger(d.slideAt)||d.slideAt<0||d.slideAt>=total)d.slideAt=d.slide;
+    if(d.run&&(!Number.isSafeInteger(d.run.id)||d.run.id<=0||!Number.isFinite(d.run.el)||d.run.el<0||d.run.el>elapsed||typeof d.run.at!=='string'))d.run=null;
+  }
+  if(!Number.isFinite(d.cutMin)||d.cutMin<0||d.cutMin>Number.MAX_SAFE_INTEGER/60)d.cutMin=0;
+  return d;
+}catch(e){return null;}}
+function validHidden(d){
+  if(!Array.isArray(d.hid)||!d.hid.includes(0)||d.hid.length>=total)return false;
+  const seen=new Set();
+  for(const n of d.hid){
+    if(!Number.isInteger(n))return false;
+    const i=Math.abs(n);if(i>=total||i===d.slide||seen.has(i))return false;
+    seen.add(i);}
+  return true;
+}
+function _livePlace(d,offer=false){
+  const keys=slideKeys(),at=d.key?keys.indexOf(d.key):d.slide;
+  let to=at===0?0:at>0&&at<total?at:Math.min(d.slide-1,total-1);
+  if(!offer||!to)return {at,to:to&&visibleAtOrBefore(to)};
+  // Preview the saved cut and skips without changing the screen before the click.
+  if(d.sig===_deckSig()&&validHidden(d))return {at,to:d.slide};
+  const cut=_cuts.some(c=>c.id===d.cut),skip=new Set(Array.isArray(d.skipped)?d.skipped:[]);
+  const hidden=i=>skip.has(keys[i])||(cut?!_slideIn(i,d.cut):allSlides[i].dataset.hidden==='1');
+  while(to>0&&hidden(to))to--;
+  return {at,to:to||keys.findIndex((_,i)=>i&&!hidden(i))};}
 function _applyLive(d){
   // Hidden slides are saved by number, which only means something while the deck is the one they were saved from. After an
-  // edit the saved cut is worked out again from the slides' own `only`.
+  // edit, reapply the cut and match deliberate skips by slide key.
   if(d.start||!_params.has('cut')||d.cut===_cut){const cut=_cuts.some(c=>c.id===d.cut);
-    if(d.sig===_deckSig()&&Array.isArray(d.hid)){if(cut)_cut=d.cut;allSlides.forEach((s,i)=>{const c=i>0&&d.hid.includes(-i),h=c||d.hid.includes(i);if(h)s.dataset.hidden='1';else delete s.dataset.hidden;if(c)s.dataset.cut='1';else delete s.dataset.cut;});_syncSections();}
-    else if(cut)applyCut(d.cut,true);
+    if(d.sig===_deckSig()&&validHidden(d)){if(cut)_cut=d.cut;allSlides.forEach((s,i)=>{const c=i>0&&d.hid.includes(-i),h=c||d.hid.includes(i);if(h)s.dataset.hidden='1';else delete s.dataset.hidden;if(c)s.dataset.cut='1';else delete s.dataset.cut;});_syncSections();}
+    else{
+      if(cut)applyCut(d.cut,true);
+      if(Array.isArray(d.skipped)&&d.skipped.every(k=>typeof k==='string')&&new Set(d.skipped).size===d.skipped.length&&!d.skipped.includes(d.key)){
+        const keys=slideKeys(),skip=new Set(d.skipped);
+        if(keys.some((k,i)=>i&&allSlides[i].dataset.hidden!=='1'&&!skip.has(k)))keys.forEach((k,i)=>{if(skip.has(k))allSlides[i].dataset.hidden='1';});
+      }
+    }
     if(cut)_cutMin=d.start?d.cutMin||0:+_cuts.find(c=>c.id===d.cut).minutes||0;_syncSections();}
-  if(d.run){const r=readRuns().find(x=>x.id===d.run.id);_run={id:d.run.id,el:d.run.el,at:d.run.at,secs:r?r.secs:{},target:r?r.target:talkTarget(),cut:_cut};}
-  if(d.start){clearInterval(_timerInterval);_talkStartTime=d.start;_talkPausedAt=d.pausedAt||null;_talkFrom=d.from||1;_slideEl=d.slideEl||0;_slideAt=d.slideAt!=null?d.slideAt:d.slide;_firstAdvance=true;_timerInterval=_talkPausedAt?null:setInterval(updateTimers,1000);}
-  goTo(d.slide);if(d.step)setTimeout(()=>{if(current===d.slide)showStep(d.step);},60);stageChanged();}
+  const {at,to}=_livePlace(d);
+  if(d.run){const r=readRuns().find(x=>x.id===d.run.id),secs=d.run.secs;
+    const saved=secs&&typeof secs==='object'&&!Array.isArray(secs)&&Object.values(secs).every(t=>Number.isFinite(t)&&t>=0&&t<=d.run.el);
+    _run={id:d.run.id,el:d.run.el,at:d.run.at,secs:saved?secs:r?r.secs:{},target:r?r.target:talkTarget(),cut:_cut};}
+  if(d.start){clearInterval(_timerInterval);_talkStartTime=d.start;_talkPausedAt=d.pausedAt||null;_talkFrom=d.from||1;_slideEl=d.slideEl||0;_slideAt=d.slideAt===d.slide?at:d.slideAt;_firstAdvance=true;_timerInterval=_talkPausedAt?null:setInterval(updateTimers,1000);}
+  goTo(to);updateHash();if(to===at&&Number.isInteger(d.step)&&d.step>0)setTimeout(()=>{if(current===to)showStep(d.step);},60);stageChanged();}
 function _offerResume(d){
-  const el=document.createElement('div');el.id='sd-resume';el.innerHTML=`<button type="button" class="yes">Resume at slide ${d.slide} &middot; ${fmtTime(((d.pausedAt||Date.now())-d.start)/1000)}</button><button type="button" class="no" aria-label="Dismiss">&times;</button>`;
+  const el=document.createElement('div');el.id='sd-resume';el.innerHTML=`<button type="button" class="yes">Resume at slide ${_livePlace(d,true).to} &middot; ${fmtTime(((d.pausedAt||Date.now())-d.start)/1000)}</button><button type="button" class="no" aria-label="Dismiss">&times;</button>`;
   document.body.appendChild(el);const close=()=>{el.remove();clearTimeout(t);document.removeEventListener('sd:stage',onNav);};
   const onNav=()=>{if(current!==at)close();};const at=current,t=setTimeout(close,20000);document.addEventListener('sd:stage',onNav);
   el.querySelector('.yes').addEventListener('click',e=>{e.stopPropagation();close();_applyLive(d);});
@@ -4096,7 +4161,9 @@ function bootResume(){
   if(!_stageMode){window._sdBooted=true;return;}
   let nav='';try{nav=performance.getEntriesByType('navigation')[0].type;}catch(e){}
   const age=d=>Date.now()-d.ts,same=nav==='reload'?_readLive(sessionStorage):null,crash=_readLive(localStorage);
-  if(same&&age(same)<LIVE_RELOAD_MAX&&(current===same.slide||!location.hash)){_applyLive(same);if(same.blank)setBlank(same.blank);}  // a screen you blacked out stays black; after a crash, Resume shows the slide
+  if(same&&(same.blank==='black'||same.blank==='white'))setBlank(same.blank);
+  if(same&&age(same)<LIVE_RELOAD_MAX&&(!location.hash||Number(location.hash.slice(1))===same.slide))_applyLive(same);  // a screen you blacked out stays black; after a crash, Resume shows the slide
+  else goToFromHash();
   if(crash&&crash.start&&age(crash)<LIVE_OFFER_MAX&&!(current===1&&crash.slide===1)&&!(same&&same.start))_offerResume(crash);
   window._sdBooted=true;
   setInterval(()=>{if(_talkStartTime&&!_talkPausedAt)_saveLive();},5000);
@@ -4116,7 +4183,7 @@ updateHUD();
 {
   const _hasHash=!!location.hash.replace('#','');
   const _isEdit=new URLSearchParams(location.search).has('edit');
-  if(!_hasHash&&_isEdit){goTo(0);}else{goToFromHash();}
+  if(!_stageMode){if(!_hasHash&&_isEdit)goTo(0);else goToFromHash();}
   bootResume();
 }
 // ?preview: show exactly the slide and step the presenter window asks for; no sound, no input, no saved state.

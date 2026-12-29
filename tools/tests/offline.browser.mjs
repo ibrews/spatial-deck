@@ -114,3 +114,23 @@ test('the 3D monocle does not start on a slide you already left, and a browser w
   await page.evaluate((i) => goTo(i), bonus); await page.waitForTimeout(1200); assert.equal(await page.evaluate(() => window.made), 1);
   assert.ok(said.some((t) => t.includes('no WebGL'))); assert.deepEqual(page.errors, []); await context.close();
 });
+
+test('offline frames report blocked remote images and dynamic images retain the version query', async () => {
+  const { context, page } = await deckPage(browser);
+  const photo = 'images/My%20photo.png?v=1';
+  await context.route('**/fixture.html', r => r.fulfill({ contentType: 'text/html', body: '<head></head><img src="https://media.test/p.png">' }));
+  await context.route('**/images/My%20photo.png?v=1', r => r.fulfill({ contentType: 'image/png', body: Buffer.from('photo') }));
+  await page.goto(server.url);
+  await context.route(server.url, r => r.fulfill({ contentType: 'text/html', body: '<head></head>"IFRAME:fixture.html"' }));
+  const result = await page.evaluate(async src => {
+    const img = document.createElement('img'); img.src = src; deck.append(img);
+    const { blob, remote } = await buildStandalone();
+    return { html: await blob.text(), remote };
+  }, photo);
+  assert.ok(result.remote.includes('https://media.test/p.png'));
+  const copy = path.join(dir, 'query.html');
+  writeFileSync(copy, result.html);
+  await page.goto(pathToFileURL(copy).href);
+  assert.match(await page.evaluate(src => SD_ASSET(src), photo), /^blob:/);
+  await context.close();
+});

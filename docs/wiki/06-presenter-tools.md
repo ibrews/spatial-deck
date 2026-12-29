@@ -21,7 +21,7 @@ What the deck does so a live talk survives the usual accidents:
 | One click too many inside a multi-step slide | `←` undoes the last step. Hand-written `slideSteps` need a `reset()` for this; without one `←` goes to the previous slide as before. |
 | Clicker's blank button (`B` or `.`) | Black screen, videos on the slide pause. The next press only restores the slide. `W` or `,` is white. |
 | Clicker's play button (`F5`) | Ignored while the talk clock runs. `Cmd/Ctrl+R` still reloads. |
-| Page reload | Same slide, same step, clock still running. A screen you blacked out stays black until the next press. |
+| Page reload | Same slide, same step, clock still running. After edits, reload follows the slide by type and title. If it disappeared or the cut hides it, you land on the previous visible slide. A numbered link also skips hidden slides. You can still jump there deliberately from the presenter window. A screen you blacked out stays black until the next press. |
 | Browser crash or closed tab | The next open offers "Resume at slide 12 · 23:10" for 20 seconds. Nothing happens unless you click it; starting to present dismisses it. Offered for 30 minutes after the talk's last sign of life. |
 | Laptop dims mid-talk | The deck holds a screen wake lock while the clock runs (needs `https://`, `localhost` or `file://`). |
 | Mouse cursor parked on the slide | Hidden after 2.5 seconds without movement. |
@@ -61,7 +61,7 @@ Start the clock, give the talk, then press **Timing** in the presenter window.
 - Each run is a column: the time you spent on every slide next to the plan. The heading names the slides that ran longest over what their notes suggest.
 - **Plan from this run** makes your real pace the plan. The strip, "behind" and "Ends at" then follow how you talk instead of a word count. A slide the run skipped keeps its own time.
 - **Copy as a table** gives you Markdown for your notes.
-- A run counts after one minute and three slides. The closing slide is left out, because questions happen there.
+- A run counts after one minute and three slides. Reloading earlier keeps the time already spent on each slide. The closing slide is left out, because questions happen there.
 - Runs are matched by slide title, so adding or moving slides keeps them. Renaming a slide starts it afresh. They stay in this browser, 12 at most, and are saved every few seconds.
 
 Where the plan comes from, first match wins: a run you chose, `secs` on the slide, the notes at 150 words per minute.
@@ -71,7 +71,7 @@ Where the plan comes from, first match wins: a run you chose, `secs` on the slid
 - **Shorter cut:** with `CUTS` in the deck, the menu next to Start shows when each cut would end if you switched now. Choosing one drops slides ahead of you only. Your slot does not change, and slides you have passed do not move.
 - **One slide:** press `/`, then **Skip** beside it. **Keep** brings it back. The audience sees neither.
 
-Both survive a reload. How to mark slides for a cut: [Content Authoring](02-content-authoring.md#length-cuts).
+Both survive a reload. After an edit, the deck checks the cut again and follows skipped slides by type and title. Repeated titles are counted in order. How to mark slides for a cut: [Content Authoring](02-content-authoring.md#length-cuts).
 
 ---
 
@@ -106,9 +106,9 @@ python3 tools/present.py --html ~/Desktop/my-talk/index.html   # an offline fold
 | Question | Answer |
 |---|---|
 | Which network? | Any network that lets the phone reach the laptop. Guest Wi-Fi often blocks that. Your phone's hotspot, with the laptop joined to it, does not depend on the venue and needs no data |
-| What if it drops? | The phone turns red at the top and ignores presses until the laptop answers again. A press is never saved up and sent late |
+| What if it drops? | The phone turns red at the top and ignores presses until it receives fresh slide state. A double tap on Next while the screen is black or white only lifts the curtain. A press is never saved up and sent late |
 | Who can control the deck? | This computer, and anyone who has the address from this run. The key is random and changes every time you start the tool. A phone cannot load `tools/`, dotfiles, credentials, or anything a symlink in the deck's folder points to elsewhere, so pictures linked in that way are missing from its **Previews**. It travels over plain http, so prefer your own hotspot to an open network |
-| Two deck tabs open? | The phone follows the one opened last. Go back to the other (click or press a key in it) and the phone follows that one |
+| Two deck tabs open? | The phone follows the one opened last. Delayed updates from the previous tab are discarded. Go back to the other (click or press a key in it) and the phone follows that one |
 | Does the phone stay awake? | Not by itself. Browsers allow that only over https, so set auto-lock to Never before you start |
 | Slide pictures on the phone? | Off at first, because each one is a full copy of the deck. Turn **Previews** on if the phone can take it |
 | Wrong address in the code? | Start again with `--ip 192.168.x.x`. The terminal lists the other addresses it found |

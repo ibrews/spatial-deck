@@ -77,6 +77,31 @@ class Bundle(unittest.TestCase):
         finally:
             sys.argv = argv
 
+    def test_only_complete_paths_name_folders(self):
+        page = self.deck / "index.html"
+        paths = ["Custom/Pat's [2].png", "More photos/Pat's.png", "Art/[2].png", "Icons/a b.svg"]
+        for name in paths:
+            p = self.deck / name
+            p.parent.mkdir()
+            p.write_bytes(PNG)
+        page.write_text("""'drafts/person averaged 2.50' 'drafts/missing.png' "drafts/private.txt later"
+            "Custom/Pat's%20[2].png" "More%20photos/Pat's.png" './Art/[2].png' url(Icons/a%20b.svg)""", encoding="utf-8")
+        bo.copy_deck(self.deck, self.tmp / "copy", page)
+        self.assertFalse((self.tmp / "copy/drafts").exists())
+        for name in paths:
+            self.assertTrue((self.tmp / "copy" / name).is_file(), name)
+
+    def test_spaces_in_local_media(self):
+        paths = ["My photos/My photo.png", "Encoded photos/photo.png", "cover photo.png"]
+        for name in paths:
+            p = self.deck / name
+            p.parent.mkdir(exist_ok=True)
+            p.write_bytes(PNG)
+        page = self.deck / "index.html"
+        page.write_text('<img src="My photos/My photo.png"><img src="Encoded%20photos/photo.png"><img src="cover%20photo.png">', encoding="utf-8")
+        bo.copy_deck(self.deck, self.tmp / "copy", page)
+        self.assertEqual([name for name in paths if not (self.tmp / "copy" / name).is_file()], [])
+
     def test_every_remote_file_is_stored_and_nothing_private_is_copied(self):
         out = self.tmp / "out"
         rc, log = self.run_tool("--html", self.deck / "index.html", "--out", out, "--no-check")

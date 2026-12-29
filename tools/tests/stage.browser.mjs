@@ -108,6 +108,16 @@ test('a reload in the same instant as a press loses neither the slide nor the cl
   assert.equal(saved, 3); await context.close();
 });
 
+test('remote commands can arrive before the curtain state reaches the phone', async () => {
+  const { page, context } = await deckPage(b);
+  await page.goto(srv.url + '?beats=skip#3');
+  await page.evaluate(() => { stageCommand('black'); stageCommand('next'); stageCommand('next'); });
+  assert.equal(await blank(page), ''); assert.equal(await at(page), '3.0');
+  await page.evaluate(() => { stageCommand('white'); stageCommand('prev'); stageCommand('next'); });
+  assert.equal(await blank(page), ''); assert.equal(await at(page), '4.0');
+  assert.deepEqual(page.errors, []); await context.close();
+});
+
 test('a reload keeps a blacked-out screen black, and the next press lifts it; a resumed crash shows the slide', async () => {
   const { page, context } = await deckPage(b);
   await page.goto(srv.url); await page.keyboard.press('b'); await page.waitForTimeout(100);  // before the talk has started
