@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from lint_deck import extract_sections  # noqa: E402
+from deck_data import load_sections as load
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -40,17 +40,6 @@ SAFE = re.compile(r"[^a-zA-Z0-9]+")
 WORD = re.compile(r"[a-z0-9]+")
 STOPWORDS = {"the", "a", "an", "of", "to", "in", "and", "or", "for", "is", "it",
              "on", "at", "by", "with", "that", "this", "as", "are", "was", "be"}
-
-
-def load(path: Path) -> list[dict]:
-    if path.suffix == ".html":
-        return extract_sections(path)
-    data = json.loads(path.read_text())
-    if isinstance(data, list):
-        return data
-    if isinstance(data, dict) and "cases" in data:
-        return [data]
-    raise ValueError(f"Don't know how to interpret {path}")
 
 
 def _tokens(text: str) -> set[str]:
@@ -86,7 +75,7 @@ def merge(sources: list[tuple[Path, list[dict]]], *,
         src_stem = SAFE.sub("-", path.stem).strip("-").lower() or "src"
         for ch in sections:
             ch = json.loads(json.dumps(ch))  # deep copy
-            year = (ch.get("year") or "").strip() or f"#{len(all_chapters)}"
+            year = str(ch.get("year") if ch.get("year") is not None else "").strip() or f"#{len(all_chapters)}"
 
             if prefix_year:
                 ch["year"] = f"{src_stem}/{year}"
@@ -148,6 +137,9 @@ def main() -> int:
                     help="Jaccard similarity threshold for near-duplicate detection (0-1)")
     args = ap.parse_args()
 
+    if not 0 <= args.threshold <= 1:
+        ap.error("--threshold must be between 0 and 1")
+
     loaded: list[tuple[Path, list[dict]]] = []
     for p in args.sources:
         if not p.exists():
@@ -166,11 +158,11 @@ def main() -> int:
         print(f"  {c}", file=sys.stderr)
 
     if args.out:
-        args.out.write_text(json.dumps(result["sections"], indent=2, ensure_ascii=False))
+        args.out.write_text(json.dumps(result["sections"], indent=2, ensure_ascii=False), encoding="utf-8")
         print(f"[done] Wrote {args.out}", file=sys.stderr)
         if result["conflicts"]:
             report = args.out.with_suffix(".conflicts.md")
-            report.write_text("# Merge conflicts\n\n" + "\n".join(f"- {c}" for c in result["conflicts"]) + "\n")
+            report.write_text("# Merge conflicts\n\n" + "\n".join(f"- {c}" for c in result["conflicts"]) + "\n", encoding="utf-8")
             print(f"[done] Wrote {report}", file=sys.stderr)
     else:
         sys.stdout.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
@@ -178,4 +170,12 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Windows pipes default to cp1252, which cannot print the symbols used here.
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        sys.exit(main())
+    except (ValueError, OSError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(2)

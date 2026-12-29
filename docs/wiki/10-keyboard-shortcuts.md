@@ -11,7 +11,12 @@ Complete reference for every key, gesture, and URL parameter.
 | `→` `Space` `PageDown` | Next step or next slide |
 | `←` `PageUp` | Previous step or previous slide |
 | `Home` | First slide |
-| `End` | Last slide |
+| `End` | Last visible slide |
+
+The deck holds at both ends: extra clicks on the last slide do nothing. `?loop` wraps instead (kiosk).
+
+On a [slide module](../../slides/README.md), a press while an entry or step animation is still moving finishes that
+animation; the next press moves on. `?beats=skip` turns this off.
 
 ---
 
@@ -20,7 +25,9 @@ Complete reference for every key, gesture, and URL parameter.
 | Key | Effect |
 |-----|--------|
 | `H` | Toggle all UI chrome (hide/show for presenting) |
-| `F` or `F11` | Fullscreen (browser-native) |
+| `B` or `.` | Black screen; any navigation key, click or tap brings the slide back without advancing |
+| `W` or `,` | White screen, same rules |
+| `F` (or `F11`, browser-native) | Fullscreen |
 
 ---
 
@@ -28,7 +35,9 @@ Complete reference for every key, gesture, and URL parameter.
 
 | Key | Effect |
 |-----|--------|
-| `N` | Open/close Presenter Popup (second window with notes + timer) |
+| `N` | Open (or focus) the presenter window |
+| in that window: `/` or `G` | Private slide picker; the navigation and blackout keys work there too |
+| in that window: `+` / `-`, `↑` / `↓` | Notes size, scroll notes |
 | `Shift + N` | Toggle inline notes drawer |
 | `Shift + P` | Toggle split presenter view (deck top 58%, notes bottom 42%) |
 
@@ -132,6 +141,7 @@ Complete reference for every key, gesture, and URL parameter.
 | `index.html?view` | Explicit view mode (same as default) |
 | `index.html?vertical` | Vertical scroll — slides stack top-to-bottom |
 | `index.html?landscape` | Shows rotate-to-landscape prompt on portrait phones |
+| `index.html?cut=<id>` | Opens one of the deck's length cuts (`CUTS`) |
 | `index.html?notes` | Phone speaker companion view |
 | `index.html#N` | Jump to slide N (0-indexed; 0 = settings, 1 = cover) |
 | `index.html#0` or `#00` | Settings slide |

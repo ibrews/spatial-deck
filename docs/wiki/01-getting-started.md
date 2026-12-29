@@ -15,7 +15,7 @@ No Node.js. No npm. No build toolchain.
 ```bash
 git clone https://github.com/ibrews/spatial-deck.git
 cd spatial-deck
-open index.html
+open index.html      # macOS; Windows: start index.html; Linux: xdg-open index.html
 ```
 
 The presentation loads immediately. Press `→` or `Space` to advance.
@@ -95,21 +95,17 @@ Change `title` to something else, save, and reload the browser. The slide update
 The recommended workflow: **one GitHub repo per talk**, forked from this template.
 
 ```bash
-# Create your fork
-gh repo create my-talk-2026 --public --clone
+git clone https://github.com/ibrews/spatial-deck.git my-talk-2026
 cd my-talk-2026
+git remote rename origin template          # template updates come from here
+gh repo create my-talk-2026 --private --source . --remote origin --push
 
-# Copy the template
-cp /path/to/spatial-deck/index.html .
-cp -r /path/to/spatial-deck/media .    # optional sample media
-git add -A && git commit -m "Fork from spatial-deck" && git push
-
-# Your talk lives here now — edit SECTIONS in index.html
+# Your talk lives here now — edit SECTIONS in index.html.
+# For your own pictures, delete the "media/" line from .gitignore, or git leaves them out.
 ```
 
 When the template gets new features later:
 ```bash
-git remote add template https://github.com/ibrews/spatial-deck.git
 git fetch template && git merge template/main
 # Resolve conflicts in SECTIONS (your content vs. sample content)
 ```
@@ -119,9 +115,9 @@ git fetch template && git merge template/main
 ## Presenting
 
 1. Open `index.html` in a browser on the presentation machine.
-2. Press `H` to hide all UI chrome for a clean audience view.
+2. Press `F` for fullscreen. The UI chrome starts hidden; `H` shows or hides it.
 3. Use `→` / `Space` to advance, `←` to go back.
-4. Press `N` to open the **Presenter Popup** in a second window (speaker notes + timer).
+4. Press `N` to open the **presenter window** in a second window (speaker notes + timer).
 5. On mobile: tap to advance, swipe left/right to navigate.
 
 See [Presenter Tools](06-presenter-tools.md) for the full presenting workflow.

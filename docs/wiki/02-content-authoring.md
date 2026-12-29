@@ -231,6 +231,28 @@ notes: '- Open with the problem\n- Show before/after\n- (over video) Narrate the
 
 ---
 
+## Length Cuts
+
+One deck for a 40-minute slot and a 20-minute slot, without two copies to keep in step:
+
+```javascript
+const CUTS = [
+  { id:'40', label:'40 minutes', minutes:40 },   // first = what opens by default
+  { id:'20', label:'20 minutes', minutes:20 },
+];
+```
+
+| Field | Where | Meaning |
+|---|---|---|
+| `only:'40'` or `only:['40','30']` | a chapter, or a case | In these cuts and no others. Without it, in every cut. A chapter's `only` covers its cases too |
+| `secs:90` | `lesson`, a case, `AGENDA`, `TAKEAWAYS` | Your own planned time for that slide, used instead of the estimate from the notes |
+
+Open a cut with `?cut=20`; it works with the other parameters and with the PDF and PPTX exports (`SD_QUERY=cut=20 python3 tools/export_pdf.py --out talk-20.pdf`). The agenda lists only the chapters in the cut and shows its minutes, the map drops the rest, and the signposts in your notes renumber.
+
+`python3 tools/estimate_timing.py --cut 20` times it against its own minutes. `lint_deck.py` reports an `only` that names no cut. Switching during a talk: [Running Late](06-presenter-tools.md#running-late).
+
+---
+
 ## Hiding and Parking Slides
 
 ### Hiding

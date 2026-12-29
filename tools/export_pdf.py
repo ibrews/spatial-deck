@@ -44,7 +44,7 @@ def png_to_jpeg(png_path, jpg_path, quality=85):
     if shutil.which("sips"):
         r = subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions",
                             str(quality), str(png_path), "--out", str(jpg_path)],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, encoding="utf-8")
         if r.returncode == 0 and Path(jpg_path).exists():
             return jpg_path
     try:
@@ -220,4 +220,8 @@ def main():
 
 
 if __name__ == "__main__":
+    # Windows pipes default to cp1252, which cannot print the symbols used here.
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     main()

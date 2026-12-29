@@ -31,8 +31,8 @@ SECTIONS_OPEN = re.compile(r"^\s*const\s+SECTIONS\s*=\s*\[", re.MULTILINE)
 
 
 def js_string(s: str) -> str:
-    """Emit a JS single-quoted string literal with minimal escaping."""
-    return "'" + s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n") + "'"
+    """Emit a string literal suitable for an inline script."""
+    return json.dumps(s, ensure_ascii=False).replace("<", r"\u003c")
 
 
 def emit_case(c: dict, indent: str = "      ") -> str:
@@ -95,20 +95,24 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
-    chapter = json.loads(args.chapter.read_text())
+    chapter = json.loads(args.chapter.read_text(encoding="utf-8"))
     block = emit_chapter(chapter)
-    html = args.html.read_text()
+    html = args.html.read_text(encoding="utf-8")
     patched = splice(html, block)
 
     if args.dry_run:
         print(block)
         return 0
 
-    args.html.write_text(patched)
+    args.html.write_text(patched, encoding="utf-8")
     print(f"[done] Merged {len(chapter.get('cases', []))} cases into {args.html.name}",
           file=sys.stderr)
     return 0
 
 
 if __name__ == "__main__":
+    # Windows pipes default to cp1252, which cannot print the symbols used here.
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())

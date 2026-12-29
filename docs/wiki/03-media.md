@@ -195,13 +195,12 @@ For fine-grained positioning, use the `placed` layout instead of a media cycler.
 
 ## Offline Media
 
-If you need the presentation to run completely offline (USB stick, no Wi-Fi):
+If the presentation must run with no connection (USB stick, no Wi-Fi):
 
 1. Put all images and videos in `media/`.
-2. Use the **📦 Export for Offline** button in the Settings slide — it patches the Three.js import map to point to a local `lib/` file and downloads the bundle.
-3. Or manually: `curl -o lib/three.module.min.js "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.min.js"` then update the import map in `index.html`.
+2. Run `python3 tools/bundle_offline.py --out ~/Desktop/my-talk`, or use **📦 Export for Offline** in Settings for a single file.
 
-Google Fonts are the other external dependency. If you need full offline font support, self-host the font file and replace the `@import url(...)` in the CSS.
+Both store the fonts and Three.js too. `IFRAME:` slides that point at a website still need a connection, and both list them so you can decide what to do before you are on stage.
 
 ---
 

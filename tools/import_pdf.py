@@ -192,7 +192,7 @@ def main() -> int:
     media_dir = MEDIA_ROOT / f"import-{stem}-{digest}"
     media_dir.mkdir(parents=True, exist_ok=True)
 
-    with pdfplumber.open(str(args.pdf)) as pdf:
+    with pdfplumber.open(str(args.pdf), encoding="utf-8") as pdf:
         pages = list(pdf.pages)
         if args.limit:
             pages = pages[:args.limit]
@@ -239,7 +239,7 @@ def main() -> int:
     }
 
     out_path = args.out or (REPO_ROOT / "tools" / f"imported-{stem}-{digest}.json")
-    out_path.write_text(json.dumps(chapter, indent=2, ensure_ascii=False))
+    out_path.write_text(json.dumps(chapter, indent=2, ensure_ascii=False), encoding="utf-8")
     try:
         rel = str(out_path.relative_to(REPO_ROOT))
     except ValueError:
@@ -250,4 +250,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # Windows pipes default to cp1252, which cannot print the symbols used here.
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())

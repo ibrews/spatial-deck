@@ -126,15 +126,11 @@ This is your safety net if you accidentally move something and want to go back.
 
 ## Export for Offline
 
-Click **📦 Export for Offline** in Settings to generate a self-contained version:
-1. Downloads Three.js locally to `lib/`
-2. Patches the import map in `index.html` to use the local file
-3. The result works from `file://` on any computer, no internet needed
+Click **📦 Export for Offline** in Settings, then **Make one file**. You get a single HTML file with the fonts, Three.js, slide modules, images and videos inside. Settings and Move Mode changes made in this browser travel with it. It opens from `file://` on any computer with a current browser.
 
-For full offline support (fonts too), self-host your Google Font:
-1. Download the font files from fonts.google.com
-2. Add a local `@font-face` rule in the `<style>` block
-3. Remove the Google Fonts `@import`
+The deck has to be open over `http://` (GitHub Pages, or `python3 tools/serve_deck.py`). From `file://` the button is disabled, because a browser will not let a local page read its own images.
+
+For a deck with a lot of video, make a folder instead: `python3 tools/bundle_offline.py --out ~/Desktop/my-talk`. That tool also opens the result with the network off and checks every slide. See [Import & Export](08-import-export.md#offline-copies).
 
 ---
 
